@@ -51,6 +51,7 @@ const ADDRESS_KEYWORDS = [
     'ဂိတ်', 'ကားဂိတ်', 'အဝေးပြေးဂိတ်', 'မှတ်တိုင်', 'အနီး', 'ဘေး', 'ရှေ့', 'မျက်နှာချင်းဆိုင်', 'ထောင့်', 'လမ်းဆုံ', 'မြို့နယ်', 'မြို့',
     'အထက', 'အလက', 'အမက', 'ကျောင်း', 'ဆေးရုံ', 'ရုံး',
     'ဘုမ္မာ', 'နန္ဒာ', 'သုဓမ္မာ', 'မေဓာဝီ', 'ခေမာသီ', 'ဝေဘာဂီ', 'သံသုမာ', 'ဗညားဒလ', 'ကျိုက္ကဆံ', 'ဦးလွန်း', 'အရိုးကုန်း',
+    'ဟင်္သာကုန်း', 'မွန်စံပြ', 'ခွာညို', 'ခွါညို',
     'center', 'centre', 'school', 'language', 'hotel', 'plaza', 'tower', 'condo', 'mall', 'mart', 'hospital'
 ];
 
@@ -102,6 +103,25 @@ export function cleanTextValue(val: string): string {
 }
 
 /**
+ * Normalize common Burmese orthographic errors (misplaced kinzi, Hinthar Kone confusion, split street names).
+ */
+export function normalizeBurmeseOrthography(input: string): string {
+    if (!input) return '';
+
+    const kinzi = '\u1004\u103A\u1039';
+    let result = input.replace(
+        /(^|[\s,၊။\.\-\(\)\/\d၀-၉\u1036\u1037\u1038\u103A])\u1004\u103A\u1039([က-အ][\u103B-\u103E]?(?:[\u102D-\u1032])?)(?=[က-အ])/gu,
+        `$1$2${kinzi}`
+    );
+
+    result = result.replace(/ဟံသာကုန်း/gu, 'ဟင်္သာကုန်း');
+    result = result.replace(/ခ\s*ရပ်ကွက်[၊,\s]*ညို\s*(?=(?:\([၀-၉\d]+\)|[၀-၉\d]+|\s)*လမ်း)/gu, 'ခွါညို ');
+    result = result.replace(/([က-အ\u102B-\u103F])\s*(\([၀-၉\d]+\))\s*(လမ်း)/gu, '$1 $2 $3');
+
+    return result;
+}
+
+/**
  * Main parser function to extract customer info from raw chat text.
  */
 export function parseMyanmarAddress(rawInput: string): ParsedCustomerInfo {
@@ -109,8 +129,8 @@ export function parseMyanmarAddress(rawInput: string): ParsedCustomerInfo {
         return { customer_name: '', customer_phone: '', address: '', confidence: 'low' };
     }
 
-    // 1. Normalize numbers
-    const normalized = normalizeMyanmarDigits(rawInput);
+    // 1. Normalize numbers & Burmese orthography
+    const normalized = normalizeMyanmarDigits(normalizeBurmeseOrthography(rawInput));
 
     let extractedPhone = '';
     let extractedName = '';
@@ -283,15 +303,16 @@ export function parseMyanmarAddress(rawInput: string): ParsedCustomerInfo {
         }
     }
 
-    // Wrap unparenthesized rider indicators in address if present
+    // Wrap unparenthesized rider indicators in address if present (skipping text already inside parentheses)
     for (const kw of RIDER_INDICATORS) {
-        const regex = new RegExp(`(?<!\\()\\s*(${kw}[^၊,\\s\\(\\)]*)\\s*(?!\\))`, 'gu');
-        if (regex.test(finalAddress)) {
-            finalAddress = finalAddress.replace(regex, ' ($1)');
-        }
+        const regex = new RegExp(`\\([^\\)]*\\)|\\s*(${kw}[^၊,\\(\\)]*)`, 'gu');
+        finalAddress = finalAddress.replace(regex, (match, captured?: string) => {
+            return captured ? ` (${captured.trim()})` : match;
+        });
     }
 
-    // 6. Fix common OCR typo: [Letter]ညလမ်း -> [Letter] ၃ လမ်း (e.g. ခညလမ်း -> ခ ၃ လမ်း)
+    // 6. Fix common OCR typo & Burmese orthography: [Letter]ညလမ်း -> [Letter] ၃ လမ်း
+    finalAddress = normalizeBurmeseOrthography(finalAddress);
     finalAddress = finalAddress.replace(/([က-အ])\s*ည\s*လမ်း/gu, '$1 ၃ လမ်း');
 
     // 7. Auto-resolve Mandalay township for cross-street addresses

@@ -241,4 +241,90 @@ class AiAddressParserServiceTest extends TestCase
         // Non-Mandalay address -> left unchanged
         $this->assertSame('ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ဘုမ္မာ ၁၃ လမ်း', $service->resolveMandalayTownship('ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ဘုမ္မာ ၁၃ လမ်း'));
     }
+
+    public function test_normalizes_misplaced_kinzi_bago_hinthar_kone_and_split_kwar_nyo_street(): void
+    {
+        $service = new AiAddressParserService;
+
+        // 1. Misplaced kinzi & Bago Hinthar Kone canonicalization
+        $this->assertSame(
+            'ပဲခူးမြို့၊ ဟင်္သာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း',
+            $service->formatAddressAndNotes('09123456789', 'ပဲခူးမြို့၊ င်္ဟသာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း', '')['address']
+        );
+        $this->assertSame(
+            'ပဲခူးမြို့၊ ဟင်္သာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း',
+            $service->formatAddressAndNotes('09123456789', 'ပဲခူးမြို့၊ ဟံသာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း', '')['address']
+        );
+
+        // Preserve valid kinzi words (including vowel-preceded kinzi) untouched
+        $this->assertSame('သိင်္ဃသူ', $service->normalizeBurmeseOrthography('သိင်္ဃသူ'));
+        $this->assertSame('သိင်္ဂီ', $service->normalizeBurmeseOrthography('သိင်္ဂီ'));
+        $this->assertSame('ဟင်္သာကုန်း', $service->normalizeBurmeseOrthography('ဟင်္သာကုန်း'));
+
+        // 2. North Okkalapa Kwar Nyo street healing & protection
+        $this->assertSame(
+            'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခွါညို (၁) လမ်း (စနေ တနင်္ဂနွေမှပို့ပါ)',
+            $service->formatAddressAndNotes(
+                '09123456789',
+                'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခ ရပ်ကွက်၊ ညို (၁) လမ်း (စနေ တနင်္ဂနွေမှပို့ပါ)',
+                ''
+            )['address']
+        );
+        $this->assertSame(
+            'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခွါညို (၁) လမ်း (စနေ တနင်္ဂနွေမှပို့ပါ)',
+            $service->formatAddressAndNotes(
+                '09123456789',
+                'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခွါညို(၁)လမ်း (စနေ တနင်္ဂနွေမှပို့ပါ)',
+                ''
+            )['address']
+        );
+        $this->assertSame(
+            'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခွါညို (၁) လမ်း (စနေ တနင်္ဂနွေမှပို့ပါ)',
+            $service->formatAddressAndNotes(
+                '09123456789',
+                'ရန်ကုန်၊ မြောက်ဥက္ကလာပ၊ ခွါညို(၁)လမ်း',
+                'စနေ တနင်္ဂနွေမှပို့ပါ'
+            )['address']
+        );
+    }
+
+    public function test_parse_normalizes_input_orthography_before_sending_to_ai(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                ['text' => json_encode([
+                                    'customer_name' => 'မသူ',
+                                    'customer_phone' => '09123456789',
+                                    'address' => 'ပဲခူးမြို့၊ ဟင်္သာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း',
+                                    'delivery_notes' => '',
+                                ])],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $service = new AiAddressParserService;
+        $result = $service->parse('မသူ 09123456789 ပဲခူးမြို့ င်္ဟသာကုန်း ၁၉ ရပ်ကွက် မွန်စံပြ ၁၀ လမ်း');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('ပဲခူးမြို့၊ ဟင်္သာကုန်း၊ ၁၉ ရပ်ကွက်၊ မွန်စံပြ ၁၀ လမ်း', $result['data']['delivery_address']);
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $promptText = $data['contents'][0]['parts'][0]['text'] ?? '';
+            $systemText = $data['systemInstruction']['parts'][0]['text'] ?? '';
+
+            return str_contains($promptText, 'ဟင်္သာကုန်း')
+                && ! str_contains($promptText, 'င်္ဟသာကုန်း')
+                && str_contains($systemText, 'ခွါညို');
+        });
+    }
 }

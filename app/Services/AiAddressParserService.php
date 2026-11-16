@@ -36,7 +36,7 @@ class AiAddressParserService
         }
 
         $systemPrompt = $this->buildAddressSystemPrompt();
-        $promptText = trim($rawText);
+        $promptText = $this->normalizeBurmeseOrthography(trim($rawText));
         if (empty($promptText) && ! empty($imageBase64)) {
             $promptText = 'Extract customer name, phone number, delivery address, and delivery notes from this photo or screenshot into the structured JSON schema.';
         }
@@ -111,7 +111,7 @@ class AiAddressParserService
         }
 
         $systemPrompt = $this->buildOrderSystemPrompt($candidateVariants);
-        $promptText = trim($caption);
+        $promptText = $this->normalizeBurmeseOrthography(trim($caption));
         if (empty($promptText)) {
             $promptText = 'Extract customer details from the screenshot and match ordered products from the candidates list.';
         } else {
@@ -428,8 +428,12 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
      * Honorifics & Greetings:
        Preserve genuine honorifics ('ကို', 'မ', 'မောင်', 'ဒေါ်', 'ဦး', 'Dr.'). Strip greetings ('မင်္ဂလာပါ', 'အမရေ', 'အစ်မ', 'အကို', 'ညီမလေး', 'Name:', 'Customer Name:'). Never cut into genuine name syllables.
 
-2. Burmese Stacked Pali Consonants (ပါဠိဆင့် Ligatures) Disambiguation:
-   Myanmar addresses frequently contain classical Pali stacked consonants (two consonants stacked vertically with an implicit virama/asat):
+2. Burmese Stacked Pali Consonants (ပါဠိဆင့် Ligatures) & Kinzi (င်္) Disambiguation:
+   Myanmar addresses frequently contain classical Pali stacked consonants (two consonants stacked vertically with an implicit virama/asat) and superscribed kinzi ('င်္'):
+   - 'င်္' (Kinzi - ကင်းစီး: င + ် + ္):
+     * Customers sometimes misplace kinzi visually BEFORE the base consonant: e.g. 'င်္ဟသာကုန်း' instead of 'ဟင်္သာကုန်း'.
+     * ALWAYS place kinzi AFTER the base consonant of the syllable: 'ဟင်္သာကုန်း' (Hinthar Kone ward in Bago, ၁၉ ရပ်ကွက်, မွန်စံပြလမ်း), 'ဟင်္သာတ' (Hinthada).
+     * CRITICAL: NEVER misread 'ဟင်္သာကုန်း' or 'င်္ဟသာကုန်း' as 'ဟံသာကုန်း' (Hanthawaddy)! They are completely different places.
    - 'မ္မ' (stacked ma under ma):
      * 'ဘုမ္မာ' (Bhomma: ဘ + ု + မ္မ + ာ) -> Found in North Okkalapa street series: 'ဘုမ္မာလမ်း', 'ဘုမ္မာ ၁ လမ်း' to 'ဘုမ္မာ ၂၀ လမ်း'.
        CRITICAL: NEVER confuse 'ဘုမ္မာ' with dictionary words like 'ဗဟူသုတ' or 'ဗဟိုသုခ'!
@@ -449,11 +453,16 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
    - 'ဉ္ဇ' (stacked za under nya):
      * 'ဝေဇယန္တာ' (Wayzayanta road in South Okkalapa / Thingangyun).
 
-3. Myanmar Digits, Alphabetical Street Series & House Number Precision:
+3. Myanmar Digits, Alphabetical Street Series, Flower Streets & House Number Precision:
    - Digits in Street Numbers:
      In Myanmar townships, streets are heavily numbered using Burmese numerals: '၁, ၂, ၃, ၄, ၅, ၆, ၇, ၈, ၉, ၁၀, ၁၁, ၁၂, ၁၃, ၁၄, ၁၅ ... ၁၀၀+ လမ်း'.
      * When an address contains a street series with a number (e.g. 'ဘုမ္မာ၁၃လမ်း' or 'ဘုမ္မာ ၁၃ လမ်း' = Bhomma 13th Street), NEVER drop the number to just 'ဘုမ္မာလမ်း' or 'နန္ဒာလမ်း'. Always preserve the full numbered street: 'ဘုမ္မာ ၁၃ လမ်း'!
      * NEVER drop, ignore, or squash Burmese numerals before 'လမ်း'.
+   - Anti-Splitting Guardrail for Flower & Botanical Street Names:
+     Many Yangon townships (especially North Okkalapa) have streets named after flowers/botanical names: 'ခွါညို' / 'ခွာညို' (Kwar Nyo: e.g. 'ခွါညို(၁)လမ်း', 'ခွါညို (၁) လမ်း'), 'ဂန္ဓမာ', 'ငုဝါ', 'စပယ်', 'ဇီဇဝါ', 'ခရေ', 'ပိတောက်', 'နှင်းဆီ', 'သဇင်', 'မြတ်လေး', 'ယုဇန'.
+     * CRITICAL: NEVER split the first consonant off a compound street name to fabricate a single-letter ward!
+       For example, 'ခွါညို(၁)လမ်း' is ONE complete street name 'ခွါညို (၁) လမ်း' — NEVER hallucinate or split it into 'ခ ရပ်ကွက်၊ ညို (၁) လမ်း'!
+     * If 'ရပ်ကွက်' is not explicitly written in the input, NEVER invent a 'ရပ်ကွက်' by chopping a street name.
    - Alphabetical Wards & Street Series (အက္ခရာ လမ်းစဉ်များ):
      In townships like Insein (အင်းစိန်), North Okkalapa (မြောက်ဥက္ကလာပ), Thingangyun, Dagon, etc., streets and wards are designated by single Burmese alphabet letters followed by a street number:
      * Examples: 'က ၁ လမ်း', 'က ၂ လမ်း', 'ခ ၁ လမ်း', 'ခ ၂ လမ်း', 'ခ ၃ လမ်း', 'ခ ၄ လမ်း', 'ဂ ၁ လမ်း', 'ဈ ၁ လမ်း'.
@@ -474,7 +483,8 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
        - Wards: နံ့သာကုန်း, ရွာမ, စဉ့်ငူ, သုခ, အောင်ဆန်း, ကမ်းနား.
      * မြောက်ဥက္ကလာပ (North Okkalapa):
        - Wards: က, ခ, ဂ, ဃ, င, စ, ဆ, ဇ, ဈ, ည, ဋ, ဌ, ဍ, ဎ, ဏ, တ, ထ ရပ်ကွက်.
-       - Street Series: ဘုမ္မာ (၁ မှ ၂၀) လမ်းများ, နန္ဒာ (၁ မှ ၁၆) လမ်းများ, ကံ့ကော် (၁ မှ ၁၀) လမ်းများ, သုဓမ္မာလမ်း, မေဓာဝီလမ်း, ခေမာသီလမ်း, ဝေဘာဂီလမ်း, ပဒုမ္မာလမ်း, သုမင်္ဂလာလမ်း, တကောင်းလမ်း, ရွှေပေါက္ကံလမ်း.
+       - Street Series: ဘုမ္မာ (၁ မှ ၂၀) လမ်းများ, နန္ဒာ (၁ မှ ၁၆) လမ်းများ, ကံ့ကော် (၁ မှ ၁၀) လမ်းများ, ခွာညို / ခွါညို (၁ မှ ၇) လမ်းများ, ဂန္ဓမာ, ငုဝါ, စပယ်, ဇီဇဝါ, ခရေ, ပိတောက်, နှင်းဆီ, သဇင်, မြတ်လေး, ယုဇန, သုဓမ္မာလမ်း, မေဓာဝီလမ်း, ခေမာသီလမ်း, ဝေဘာဂီလမ်း, ပဒုမ္မာလမ်း, သုမင်္ဂလာလမ်း, တကောင်းလမ်း, ရွှေပေါက္ကံလမ်း.
+       - Guardrail: NEVER split 'ခွါညို(၁)လမ်း' / 'ခွာညို(၁)လမ်း' into 'ခ ရပ်ကွက်' + 'ညို (၁) လမ်း'!
      * တောင်ဥက္ကလာပ (South Okkalapa):
        - Wards: ၁ မှ ၁၄ ရပ်ကွက်.
        - Roads: သံသုမာလမ်း, ဇေယျာမာလာလမ်း, ရတနာလမ်း, ပဒေသာလမ်း, ဝေဇယန္တာလမ်း, မေတ္တာလမ်း, ဗြဟ္မစိုရ်လမ်း, သုမင်္ဂလာလမ်း, ၁ မှ ၁၅ လမ်း.
@@ -510,7 +520,7 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
    - နယ်မြို့ကြီးများနှင့် မြို့တော်များ (Regional Capitals & Hubs):
      * ရှမ်းပြည်နယ်: တောင်ကြီး, လားရှိုး, ကလော, အောင်ပန်း, မူဆယ်, တာချီလိတ်, ကျိုင်းတုံ.
      * မွန် / ကရင် / တနင်္သာရီ: မော်လမြိုင်, မုဒုံ, သထုံ, ကျိုက်ထို, ဘားအံ, မြဝတီ, ထားဝယ်, မြိတ်, ကော့သောင်း.
-     * ပဲခူးတိုင်း: ပဲခူး, ပြည်, တောင်ငူ (က, ခ, ဈ, ဘ ရပ်ကွက်များ), ညောင်လေးပင်, ဖြူး, ရေတာရှည်.
+     * ပဲခူးတိုင်း: ပဲခူးမြို့ (ဟင်္သာကုန်း — NEVER ဟံသာကုန်း or င်္ဟသာကုန်း, ၁၉ ရပ်ကွက်, မွန်စံပြလမ်းများ, လိပ်ပြာကန်, မဇင်း, ဥဿာမြို့သစ်), ပြည်, တောင်ငူ (က, ခ, ဈ, ဘ ရပ်ကွက်များ), ညောင်လေးပင်, ဖြူး, ရေတာရှည်.
      * ဧရာဝတီတိုင်း: ပုသိမ်, ဟင်္သာတ, မြောင်းမြ, မအူပင်, ဖျာပုံ, ဓနုဖြူ.
      * မကွေး / စစ်ကိုင်း: မကွေး, ပခုက္ကူ, ချောက်, ရေနံချောင်း, မင်းဘူး, စစ်ကိုင်း, မုံရွာ, ရွှေဘို, ကလေး.
      * ကချင် / ရခိုင်: မြစ်ကြီးနား, ဗန်းမော်, စစ်တွေ, ကျောက်ဖြူ, သံတွဲ, ငပလီ.
@@ -653,6 +663,35 @@ PROMPT;
     }
 
     /**
+     * Normalize common Burmese orthographic errors (misplaced kinzi, Hinthar Kone confusion, split street names).
+     */
+    public function normalizeBurmeseOrthography(string $text): string
+    {
+        if ($text === '') {
+            return '';
+        }
+
+        // Reorder visually misplaced leading kinzi (e.g. င်္ဟသာကုန်း -> ဟင်္သာကုန်း)
+        $kinzi = "\u{1004}\u{103A}\u{1039}";
+        $text = (string) preg_replace(
+            '/(?:(?<=^)|(?<=[\s,၊။\.\-\(\)\/\d၀-၉\x{1036}\x{1037}\x{1038}\x{103A}]))'.$kinzi.'([က-အ][\x{103B}-\x{103E}]?(?:[\x{102D}-\x{1032}])?)(?=[က-အ])/u',
+            '$1'.$kinzi,
+            $text
+        );
+
+        // Bago ward canonicalization (ဟံသာကုန်း -> ဟင်္သာကုန်း)
+        $text = (string) preg_replace('/ဟံသာကုန်း/u', 'ဟင်္သာကုန်း', $text);
+
+        // Heal split botanical street name in North Okkalapa (ခ ရပ်ကွက်၊ ညို (၁) လမ်း -> ခွါညို (၁) လမ်း)
+        $text = (string) preg_replace('/ခ\s*ရပ်ကွက်[၊,\s]*ညို\s*(?=(?:\([၀-၉\d]+\)|[၀-၉\d]+|\s)*လမ်း)/u', 'ခွါညို ', $text);
+
+        // Normalize parenthesized street number spacing (e.g. ခွါညို(၁)လမ်း -> ခွါညို (၁) လမ်း)
+        $text = (string) preg_replace('/([က-အ\x{102B}-\x{103F}])\s*(\([၀-၉\d]+\))\s*(လမ်း)/u', '$1 $2 $3', $text);
+
+        return $text;
+    }
+
+    /**
      * Post-process and normalize recipient phone, address, and delivery notes according to Myanmar delivery app conventions.
      *
      * 1. Primary phone number stays in customer_phone.
@@ -666,8 +705,8 @@ PROMPT;
     public function formatAddressAndNotes(string $rawPhone, string $rawAddress, string $rawNotes): array
     {
         $rawPhone = $this->normalizeDigits($rawPhone);
-        $rawNotes = trim($rawNotes);
-        $address = trim($rawAddress);
+        $rawNotes = $this->normalizeBurmeseOrthography(trim($rawNotes));
+        $address = $this->normalizeBurmeseOrthography(trim($rawAddress));
 
         // 1. Phone extraction and normalization
         preg_match_all('/(?:\+?95\s*9|0\s*9)[\d\s\-\.]*/', $rawPhone, $matches);
@@ -696,9 +735,10 @@ PROMPT;
         }
 
         // 2. Classify rider instructions vs internal notes
+        $dayTokens = 'ရုံးချိန်|ကျောင်းချိန်|ရုံးဖွင့်ရက်|ကျောင်းဖွင့်ရက်|စနေ|တနင်္ဂနွေ|တနင်္လာ|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|မနက်ပိုင်း|ညနေပိုင်း';
         $riderPatterns = [
             '/(?:မပို့ခင်|မပို့မီ|မရောက်ခင်)?\s*ဖုန်း(?:ကြို)?ဆက်(?:ပါ|ပေးပါ)?/iu',
-            '/(?:ရုံးချိန်|ကျောင်းချိန်|ရုံးဖွင့်ရက်|ကျောင်းဖွင့်ရက်|စနေ|တနင်္ဂနွေ|တနင်္လာ|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|မနက်ပိုင်း|ညနေပိုင်း)(?:အတွင်း|တွင်း|မှ)?\s*ပို့(?:ပေး)?ပါ?/iu',
+            '/(?:'.$dayTokens.')(?:\s+(?:'.$dayTokens.'))*(?:အတွင်း|တွင်း|မှ)?\s*ပို့(?:ပေး)?ပါ?/iu',
             '/call\s+before\s+(?:deliver|delivery)/iu',
             '/deliver\s+(?:on|at)\s+[^\n,.]+/iu',
             '/(?:ကားဂိတ်|အဝေးပြေးဂိတ်|ဂိတ်)(?:ပို့|ချိန်း)(?:ပေး)?ပါ/iu',

@@ -61,6 +61,7 @@ export default function EditProduct({ product, categories = [] }: { product: Pro
         e.preventDefault();
 
         post(`/inventory/${product.id}`, {
+            replace: true,
             preserveScroll: (page) => Object.keys(page.props.errors || {}).length > 0,
             forceFormData: true,
             onError: (err) => {
@@ -71,14 +72,23 @@ export default function EditProduct({ product, categories = [] }: { product: Pro
         });
     };
 
+    const handleCancel = () => {
+        if (typeof window !== 'undefined' && window.history.length > 1 && document.referrer && document.referrer.includes(window.location.host)) {
+            window.history.back();
+        } else {
+            router.visit(`/inventory/${product.id}`);
+        }
+    };
+
     const handleDelete = () => {
         router.delete(`/inventory/${product.id}`, {
+            replace: true,
             onSuccess: () => setShowDeleteModal(false)
         });
     };
 
     return (
-        <AppLayout title="Edit Product">
+        <AppLayout title={`Edit ${product.name}`} backUrl={`/inventory/${product.id}`} hideBottomNav>
             <Head title={`Edit ${product.name}`} />
 
             <div className="flex flex-col max-w-2xl mx-auto w-full">
@@ -88,7 +98,7 @@ export default function EditProduct({ product, categories = [] }: { product: Pro
                     </h1>
                     <button
                         type="button"
-                        onClick={() => router.visit(`/inventory/${product.id}`)}
+                        onClick={handleCancel}
                         className="text-zinc-500 font-bold hover:text-black dark:hover:text-white transition-colors"
                     >
                         Cancel
@@ -239,6 +249,10 @@ export default function EditProduct({ product, categories = [] }: { product: Pro
                             setOptions={opts => setData('variant_options', opts)}
                             variants={data.variants}
                             setVariants={vars => setData('variants', vars)}
+                            productName={data.name}
+                            categoryId={data.category_id}
+                            categoryName={categoryOptions.find(o => o.value === data.category_id)?.label}
+                            isEditing={true}
                         />
                         {errors.variants && <span className="text-red-500 text-xs">{errors.variants}</span>}
                     </section>

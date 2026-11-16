@@ -14,6 +14,7 @@ use App\Http\Controllers\Management\PaymentMethodController;
 use App\Http\Controllers\Management\ShopController;
 use App\Http\Controllers\Management\StorefrontSettingsController;
 use App\Http\Controllers\Management\SupplierController;
+use App\Http\Controllers\Management\TelegramSettingsController;
 use App\Http\Controllers\Management\UserController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\SalesOrderController;
@@ -63,6 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::get('/inventory/adjustments', [StockAdjustmentController::class, 'index'])->name('inventory.adjustments.index');
     Route::get('/inventory/create', [InventoryController::class, 'create'])->name('inventory.create');
+    Route::get('/inventory/suggest-sku', [InventoryController::class, 'suggestSku'])->name('inventory.suggest-sku');
     Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
 
     // Purchase Orders (Specific static routes defined before {id} parameter wildcard)
@@ -94,6 +96,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/sales/export', [SalesOrderController::class, 'export'])->name('sales.export');
     Route::get('/sales/create', [SalesOrderController::class, 'create'])->name('sales.create');
     Route::post('/sales', [SalesOrderController::class, 'store'])->name('sales.store');
+    Route::post('/sales/bulk-fulfill', [SalesOrderController::class, 'bulkFulfill'])->name('sales.bulk-fulfill');
+    Route::post('/sales/bulk-deliver', [SalesOrderController::class, 'bulkDeliver'])->name('sales.bulk-deliver');
+    Route::post('/sales/bulk-settle', [SalesOrderController::class, 'bulkSettle'])->name('sales.bulk-settle');
     Route::get('/sales/{salesOrder}', [SalesOrderController::class, 'show'])->name('sales.show');
     Route::get('/sales/{salesOrder}/edit', [SalesOrderController::class, 'edit'])->name('sales.edit');
     Route::put('/sales/{salesOrder}', [SalesOrderController::class, 'update'])->name('sales.update');
@@ -122,6 +127,12 @@ Route::middleware('auth')->group(function () {
         Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('notes/{note}/toggle-pin', [NoteController::class, 'togglePin'])->name('notes.toggle-pin');
         Route::resource('notes', NoteController::class)->only(['index', 'store', 'update', 'destroy']);
+
+        // Telegram Settings
+        Route::get('telegram', [TelegramSettingsController::class, 'index'])->name('telegram.index');
+        Route::put('telegram', [TelegramSettingsController::class, 'update'])->name('telegram.update');
+        Route::post('telegram/register-webhook', [TelegramSettingsController::class, 'registerWebhook'])->name('telegram.register-webhook');
+        Route::post('telegram/test-connection', [TelegramSettingsController::class, 'testConnection'])->name('telegram.test-connection');
     });
 
     // Finance & Cash Flow

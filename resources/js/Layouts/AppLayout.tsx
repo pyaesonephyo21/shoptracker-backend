@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GlobalToast } from '@/components/GlobalToast';
+import { ChevronLeft } from 'lucide-react';
 
 interface AuthUser {
     id: number;
@@ -51,6 +52,14 @@ interface NavItem {
     icon: React.ReactNode;
 }
 
+export interface AppLayoutProps {
+    children: React.ReactNode;
+    title?: string;
+    backUrl?: string;
+    headerActions?: React.ReactNode;
+    hideBottomNav?: boolean;
+}
+
 const HomeIcon = () => (
     <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" /></svg>
 );
@@ -75,7 +84,13 @@ const NAV_ITEMS: NavItem[] = [
     { name: 'Management', href: '/management/notes', activePrefix: '/management', icon: <ManagementIcon /> },
 ];
 
-export default function AppLayout({ children, title }: { children: React.ReactNode; title?: string }) {
+export default function AppLayout({
+    children,
+    title,
+    backUrl,
+    headerActions,
+    hideBottomNav = false,
+}: AppLayoutProps) {
     const { url, props } = usePage<SharedPageProps>();
     const { auth } = props;
 
@@ -85,6 +100,14 @@ export default function AppLayout({ children, title }: { children: React.ReactNo
 
     // Refresh State
     const [isRefreshing, setIsRefreshing] = useState(false);
+
+    const handleBack = () => {
+        if (typeof window !== 'undefined' && window.history.length > 1 && document.referrer && document.referrer.includes(window.location.host)) {
+            window.history.back();
+        } else if (backUrl) {
+            router.visit(backUrl);
+        }
+    };
 
     const handleRefresh = () => {
         if (isRefreshing) return;
@@ -294,89 +317,142 @@ export default function AppLayout({ children, title }: { children: React.ReactNo
             {/* Main Content Area */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative bg-white dark:bg-black">
                 {/* Mobile Header with Safe Area Notch Padding & Quick Refresh */}
-                <header className="md:hidden flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 shrink-0">
-                    <div className="flex items-center gap-3 overflow-hidden">
-                        <div className="w-10 h-10 flex items-center justify-center bg-black dark:bg-white text-white dark:text-black rounded-xl font-black text-lg shadow-sm shrink-0">
-                            {auth?.shop?.name?.[0]?.toUpperCase() || 'S'}
-                        </div>
-                        {auth?.all_shops?.length > 1 ? (
-                            <div className="flex flex-col">
-                                <Select value={auth.shop?.id?.toString()} onValueChange={(val) => router.post('/switch-shop', { shop_id: val })}>
-                                    <SelectTrigger className="w-fit justify-start font-black text-xl border-none p-0 h-auto focus:ring-0 focus:ring-offset-0 bg-transparent uppercase tracking-tight shadow-none flex items-center gap-1.5 max-w-full">
-                                        <span className="truncate">{auth.shop?.name}</span>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {auth.all_shops?.map((s) => (
-                                             <SelectItem key={s.id} value={s.id.toString()} className="font-bold">{s.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <span className="text-[9px] uppercase font-bold text-white tracking-widest bg-black dark:bg-white dark:text-black px-2 py-0.5 rounded-full inline-block mt-0.5 border border-black dark:border-white truncate max-w-full w-fit">
-                                    {auth.user?.name}
-                                </span>
+                <header className="md:hidden flex items-center justify-between min-h-16 pt-[env(safe-area-inset-top,0px)] px-4 border-b border-zinc-200 dark:border-zinc-800 shrink-0 sticky top-0 bg-white/90 dark:bg-black/90 backdrop-blur-md z-10">
+                    {backUrl ? (
+                        <>
+                            <div className="flex items-center gap-2 flex-1 min-w-0 pr-2 py-2">
+                                <button
+                                    type="button"
+                                    onClick={handleBack}
+                                    className="flex items-center justify-center w-10 h-10 -ml-2 rounded-xl text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 active:scale-90 transition-all shrink-0"
+                                    aria-label="Go back"
+                                >
+                                    <ChevronLeft className="w-6 h-6" />
+                                </button>
+                                <div className="flex flex-col min-w-0">
+                                    <h1 className="text-base sm:text-lg font-bold tracking-tight truncate text-black dark:text-white">
+                                        {title || 'Back'}
+                                    </h1>
+                                </div>
                             </div>
-                        ) : (
-                            <div className="flex flex-col">
-                                <h1 className="text-lg font-bold tracking-tight truncate">{title || auth?.shop?.name || 'ShopTracker'}</h1>
-                                {auth?.user && (
-                                    <div className="mt-0.5">
-                                        <span className="text-[9px] uppercase font-bold text-white tracking-widest bg-black dark:bg-white dark:text-black px-2 py-0.5 rounded-full inline-block border border-black dark:border-white truncate max-w-full">
-                                            {auth.user.name}
-                                        </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                                {headerActions || (
+                                    <button
+                                        onClick={handleRefresh}
+                                        disabled={isRefreshing}
+                                        className="p-2 rounded-lg text-zinc-500 hover:text-black dark:hover:text-white active:scale-90 transition-all"
+                                        title="Refresh page data"
+                                        aria-label="Refresh"
+                                    >
+                                        <svg
+                                            xmlns="http://www.w3.org/2000/svg"
+                                            width="18"
+                                            height="18"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.5"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            className={twMerge("transition-transform duration-500", isRefreshing && "animate-spin text-black dark:text-white")}
+                                        >
+                                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                            <path d="M3 3v5h5" />
+                                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                                            <path d="M16 21h5v-5" />
+                                        </svg>
+                                    </button>
+                                )}
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="py-2 flex-1 min-w-0 pr-2">
+                                {auth?.all_shops?.length > 1 ? (
+                                    <div className="flex flex-col">
+                                        <Select value={auth.shop?.id?.toString()} onValueChange={(val) => router.post('/switch-shop', { shop_id: val })}>
+                                            <SelectTrigger className="w-fit justify-start font-black text-xl sm:text-2xl border-none p-0 h-auto focus:ring-0 focus:ring-offset-0 bg-transparent tracking-tight shadow-none flex items-center gap-1.5 max-w-[200px] sm:max-w-[300px]">
+                                                <span className="truncate">{auth.shop?.name}</span>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {auth.all_shops?.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id.toString()} className="font-bold">{s.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <div className="mt-0.5">
+                                            <span className="text-[9px] uppercase font-bold text-white tracking-widest bg-black dark:bg-white dark:text-black px-2 py-0.5 rounded-full inline-block border border-black dark:border-white truncate max-w-full">
+                                                {auth.user?.name}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col">
+                                        <h1 className="text-lg font-bold tracking-tight truncate">{title || auth?.shop?.name || 'ShopTracker'}</h1>
+                                        {auth?.user && (
+                                            <div className="mt-0.5">
+                                                <span className="text-[9px] uppercase font-bold text-white tracking-widest bg-black dark:bg-white dark:text-black px-2 py-0.5 rounded-full inline-block border border-black dark:border-white truncate max-w-full">
+                                                    {auth.user.name}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
-                        )}
-                    </div>
-                    
-                    {/* Header Right Actions: Storefront + Refresh + Logout */}
-                    <div className="flex items-center gap-1 shrink-0">
-                        {auth?.shop?.slug && (
-                            <a
-                                href={`/${auth.shop.slug}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="p-2 rounded-lg text-zinc-500 hover:text-black dark:hover:text-white transition-colors"
-                                title="View Storefront"
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                            </a>
-                        )}
-                        <button
-                            onClick={handleRefresh}
-                            disabled={isRefreshing}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-black dark:hover:text-white active:scale-90 transition-all"
-                            title="Refresh page data"
-                            aria-label="Refresh"
-                        >
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className={twMerge("transition-transform duration-500", isRefreshing && "animate-spin text-black dark:text-white")}
-                            >
-                                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                                <path d="M3 3v5h5" />
-                                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                                <path d="M16 21h5v-5" />
-                            </svg>
-                        </button>
-                        {auth?.user && (
-                            <Link href="/logout" method="post" as="button" className="text-xs font-bold uppercase tracking-widest text-zinc-500 hover:text-black dark:hover:text-white py-2 px-2 rounded-lg active:scale-95">
-                                Logout
-                            </Link>
-                        )}
-                    </div>
+                            
+                            {/* Header Right Actions: Storefront + Refresh + Logout */}
+                            <div className="flex items-center gap-1 shrink-0">
+                                {auth?.shop?.slug && (
+                                    <a
+                                        href={`/${auth.shop.slug}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="p-2 rounded-lg text-zinc-500 hover:text-black dark:hover:text-white transition-colors"
+                                        title="View Storefront"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                    </a>
+                                )}
+                                <button
+                                    onClick={handleRefresh}
+                                    disabled={isRefreshing}
+                                    className="p-2 rounded-lg text-zinc-500 hover:text-black dark:hover:text-white active:scale-90 transition-all"
+                                    title="Refresh page data"
+                                    aria-label="Refresh"
+                                >
+                                    <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className={twMerge("transition-transform duration-500", isRefreshing && "animate-spin text-black dark:text-white")}
+                                    >
+                                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                        <path d="M3 3v5h5" />
+                                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                                        <path d="M16 21h5v-5" />
+                                    </svg>
+                                </button>
+                                {auth?.user && (
+                                    <Link href="/logout" method="post" as="button" className="text-xs font-bold uppercase tracking-widest text-zinc-500 hover:text-black dark:hover:text-white py-2 px-2 rounded-lg active:scale-95">
+                                        Logout
+                                    </Link>
+                                )}
+                            </div>
+                        </>
+                    )}
                 </header>
 
                 <div 
-                    className="flex-1 overflow-y-auto pb-24 md:pb-0 relative"
+                    className={twMerge(
+                        "flex-1 overflow-y-auto relative",
+                        hideBottomNav ? "pb-6" : "pb-24 md:pb-0"
+                    )}
                     scroll-region="true"
                 >
                     {/* Page Content */}
@@ -387,7 +463,8 @@ export default function AppLayout({ children, title }: { children: React.ReactNo
             </main>
 
             {/* Mobile Bottom Tab Bar with Safe Area Bottom Padding */}
-            <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[calc(4rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/90 dark:bg-black/90 backdrop-blur-xl border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-around px-2 z-20">
+            {!hideBottomNav && (
+                <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[calc(4rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/90 dark:bg-black/90 backdrop-blur-xl border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-around px-2 z-20">
                 {NAV_ITEMS.map((item) => {
                     const isActive = item.activePrefix ? url.startsWith(item.activePrefix) : (url === item.href || (item.href !== '/' && url.startsWith(item.href)));
                     return (
@@ -414,6 +491,7 @@ export default function AppLayout({ children, title }: { children: React.ReactNo
                     );
                 })}
             </nav>
+            )}
 
             {/* Global Toast Notification */}
             <GlobalToast />

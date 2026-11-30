@@ -203,4 +203,43 @@ class FormRequestValidationTest extends TestCase
                 'base_code' => 'CTS01',
             ]);
     }
+
+    public function test_store_product_saves_storefront_visibility_promotions_and_auto_syncs_retail_price(): void
+    {
+        $shop = Shop::create(['name' => 'Storefront Shop', 'slug' => 'storefront-shop']);
+        $user = User::factory()->create(['shop_id' => $shop->id]);
+
+        $response = $this->actingAs($user)->post('/inventory', [
+            'name' => 'Hydrating Toner',
+            'description' => 'Soothing toner for daily skincare.',
+            'type' => 'local',
+            'is_published' => false,
+            'retail_price' => 0,
+            'promo_price' => 7000,
+            'bundle_tiers' => [
+                ['quantity' => 2, 'price' => 15000],
+            ],
+            'variants' => [
+                [
+                    'sku' => 'TONER-150ML',
+                    'retail_price' => 8000,
+                    'attributes' => ['Size' => '150ml'],
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect('/inventory');
+
+        $product = Product::where('name', 'Hydrating Toner')->firstOrFail();
+        $this->assertSame('Soothing toner for daily skincare.', $product->description);
+        $this->assertFalse($product->is_published);
+        $this->assertEquals(8000.0, (float) $product->retail_price);
+        $this->assertEquals(7000.0, (float) $product->promo_price);
+        $this->assertEquals([['quantity' => 2, 'price' => 15000.0]], $product->bundle_tiers);
+
+        $toggleResponse = $this->actingAs($user)->post("/inventory/{$product->id}/toggle-published");
+        $toggleResponse->assertRedirect();
+        $product->refresh();
+        $this->assertTrue($product->is_published);
+    }
 }

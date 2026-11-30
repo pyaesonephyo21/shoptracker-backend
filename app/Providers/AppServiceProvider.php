@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Customer;
 use App\Models\Shop;
 use App\Models\User;
 use Google\Client;
@@ -57,8 +58,8 @@ class AppServiceProvider extends ServiceProvider
                     : (object) [];
             },
             'auth' => function () {
-                /** @var User $user */
-                $user = Auth::user();
+                /** @var User|null $user */
+                $user = Auth::guard('web')->user();
 
                 return [
                     'user' => $user ? $user->only('id', 'name', 'email', 'shop_id') : null,
@@ -67,6 +68,25 @@ class AppServiceProvider extends ServiceProvider
                     'shop' => $user && $user->shop ? $user->shop->fresh()->only('id', 'name', 'slug', 'settings') : null,
                     'all_shops' => $user ? ($user->hasRole('superadmin') ? Shop::select('id', 'name', 'slug')->get() : $user->shops()->select('shops.id', 'shops.name', 'shops.slug')->get()) : [],
                     'payment_methods' => $user && $user->shop ? $user->shop->paymentMethods()->where('is_active', true)->select('id', 'name', 'code')->get() : [],
+                ];
+            },
+            'customer' => function () {
+                /** @var Customer|null $customer */
+                $customer = Auth::guard('customer')->user();
+                $routeShop = request()->route('shop');
+
+                if (! $customer || ! ($routeShop instanceof Shop) || (int) $customer->shop_id !== (int) $routeShop->id) {
+                    return null;
+                }
+
+                return [
+                    'id' => $customer->id,
+                    'shop_id' => $customer->shop_id,
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                    'phone' => $customer->phone,
+                    'avatar_url' => $customer->avatar_url,
+                    'has_password' => ! empty($customer->password),
                 ];
             },
             'flash' => function () {

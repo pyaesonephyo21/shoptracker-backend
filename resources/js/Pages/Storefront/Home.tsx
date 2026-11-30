@@ -1,30 +1,28 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
-import StorefrontLayout from '@/Layouts/StorefrontLayout';
-import { motion, useScroll, useTransform } from 'motion/react';
+import StorefrontLayout, { StorefrontShop } from '@/Layouts/StorefrontLayout';
+import StorefrontProductCard from '@/components/storefront/StorefrontProductCard';
+import { motion } from 'motion/react';
 import { ArrowRight, ShoppingBag, ChevronDown } from 'lucide-react';
+import { getProductDisplayPrice } from '@/lib/pricing';
 
 interface HomeProps {
-    shop: { name: string; slug: string; settings?: any };
+    shop: StorefrontShop;
     categories: Array<{ id: number; name: string }>;
     featuredProducts: Array<any>;
     heroProduct?: any;
 }
 
-export default function Home({ shop, categories, featuredProducts, heroProduct: explicitHeroProduct }: HomeProps) {
-    const { scrollY } = useScroll();
-
-    // Parallax values for Hero
-    const heroY = useTransform(scrollY, [0, 500], [0, 100]);
-    const heroOpacity = useTransform(scrollY, [0, 350], [1, 0]);
-
+export default function Home({ shop, featuredProducts, heroProduct: explicitHeroProduct }: HomeProps) {
+    const currency = shop.currency_code || 'MMK';
     const heroSubtitle = shop.settings?.hero_subtitle || `Welcome to ${shop.name}`;
     const heroTitle = shop.settings?.hero_title || 'Crafted for the modern aesthetic';
     const heroCta = shop.settings?.hero_cta_text || 'Explore Collection';
 
     const heroProduct = explicitHeroProduct || featuredProducts?.[0] || null;
     const heroImg = heroProduct?.image_url || heroProduct?.media?.[0]?.original_url;
-    const heroPrice = heroProduct?.variants?.[0]?.retail_price || heroProduct?.retail_price || 0;
+    const heroPricing = heroProduct ? getProductDisplayPrice(heroProduct) : null;
+    const heroFirstBundle = heroPricing?.bundleTiersAsc?.[0];
 
     const scrollToGallery = () => {
         document.getElementById('fresh-drops')?.scrollIntoView({ behavior: 'smooth' });
@@ -100,7 +98,7 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                                     style={{ backgroundColor: 'var(--store-card)' }}
                                     className="relative w-full max-w-[340px] lg:max-w-[380px] aspect-[4/5] rounded-3xl p-3 border border-white/15 shadow-2xl overflow-hidden group cursor-pointer"
                                 >
-                                    <Link href={`/${shop.slug}/products`} className="w-full h-full flex flex-col">
+                                    <Link href={`/${shop.slug}/products/${heroProduct.id}`} className="w-full h-full flex flex-col">
                                         <div className="relative w-full flex-1 rounded-2xl overflow-hidden bg-black/40 flex items-center justify-center">
                                             {heroImg ? (
                                                 <img
@@ -117,18 +115,30 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                                             >
                                                 🔥 Featured Drop
                                             </span>
+                                            {heroFirstBundle && (
+                                                <span className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-1 rounded-full">
+                                                    {heroFirstBundle.quantity} for {Math.round(heroFirstBundle.price).toLocaleString()} {currency}
+                                                </span>
+                                            )}
                                         </div>
-                                        <div className="pt-3 px-1 flex justify-between items-center">
+                                        <div className="pt-3 px-1 flex justify-between items-center gap-2">
                                             <div className="truncate pr-2">
                                                 <h3 className="font-black text-base truncate text-[var(--store-text)]">{heroProduct.name}</h3>
                                                 <span className="text-xs opacity-70 text-[var(--store-text)]">{heroProduct.category?.name || 'New Arrival'}</span>
                                             </div>
-                                            <span 
-                                                style={{ backgroundColor: 'var(--store-accent)', color: 'var(--store-bg)' }}
-                                                className="font-black text-sm px-3 py-1 rounded-full shrink-0 shadow-xs"
-                                            >
-                                                {Number(heroPrice).toLocaleString()} MMK
-                                            </span>
+                                            <div className="flex flex-col items-end shrink-0">
+                                                <span 
+                                                    style={{ backgroundColor: 'var(--store-accent)', color: 'var(--store-bg)' }}
+                                                    className="font-black text-sm px-3 py-1 rounded-full shadow-xs"
+                                                >
+                                                    {Math.round(heroPricing?.effectivePrice || 0).toLocaleString()} {currency}
+                                                </span>
+                                                {heroPricing?.hasPromo && (
+                                                    <span className="text-[10px] line-through opacity-60 mt-0.5 text-[var(--store-text)]">
+                                                        {Math.round(heroPricing.regularPrice).toLocaleString()} {currency}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </Link>
                                 </motion.div>
@@ -169,7 +179,7 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                                 style={{ backgroundColor: 'var(--store-card)' }}
                                 className="relative w-[230px] sm:w-[260px] aspect-[4/5] max-h-[270px] rounded-2xl p-2.5 border border-white/15 shadow-2xl overflow-hidden group my-1"
                             >
-                                <Link href={`/${shop.slug}/products`} className="w-full h-full flex flex-col">
+                                <Link href={`/${shop.slug}/products/${heroProduct.id}`} className="w-full h-full flex flex-col">
                                     <div className="relative w-full flex-1 rounded-xl overflow-hidden bg-black/40 flex items-center justify-center">
                                         {heroImg ? (
                                             <img src={heroImg} alt={heroProduct.name} className="w-full h-full object-cover object-center" />
@@ -183,8 +193,8 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                                             🔥 Featured Drop
                                         </span>
                                     </div>
-                                    <div className="pt-2 px-1 flex justify-between items-center text-left">
-                                        <div className="truncate pr-2">
+                                    <div className="pt-2 px-1 flex justify-between items-center text-left gap-1.5">
+                                        <div className="truncate pr-1">
                                             <h3 className="font-bold text-xs truncate text-[var(--store-text)]">{heroProduct.name}</h3>
                                             <span className="text-[10px] opacity-70 text-[var(--store-text)]">{heroProduct.category?.name || 'New Arrival'}</span>
                                         </div>
@@ -192,7 +202,7 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                                             style={{ backgroundColor: 'var(--store-accent)', color: 'var(--store-bg)' }}
                                             className="font-black text-[11px] px-2.5 py-0.5 rounded-full shrink-0"
                                         >
-                                            {Number(heroPrice).toLocaleString()} MMK
+                                            {Math.round(heroPricing?.effectivePrice || 0).toLocaleString()} {currency}
                                         </span>
                                     </div>
                                 </Link>
@@ -263,54 +273,9 @@ export default function Home({ shop, categories, featuredProducts, heroProduct: 
                 </motion.div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-                    {featuredProducts.map((product, i) => {
-                        const img = product.image_url || product.media?.[0]?.original_url;
-                        const price = product.variants?.[0]?.retail_price || product.retail_price || 0;
-
-                        return (
-                            <motion.div
-                                key={product.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ duration: 0.4, delay: i * 0.05 }}
-                                className="group flex flex-col"
-                            >
-                                <Link 
-                                    href={`/${shop.slug}/products`} 
-                                    style={{ backgroundColor: 'var(--store-card)' }}
-                                    className="relative aspect-[4/5] rounded-2xl overflow-hidden mb-3 border border-white/10 flex items-center justify-center shadow-md"
-                                >
-                                    {img ? (
-                                        <img
-                                            src={img}
-                                            alt={product.name}
-                                            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center opacity-40 text-white">
-                                            <ShoppingBag className="w-10 h-10" />
-                                        </div>
-                                    )}
-
-                                    {product.category && (
-                                        <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                                            {product.category.name}
-                                        </span>
-                                    )}
-                                </Link>
-
-                                <div className="flex flex-col gap-1">
-                                    <Link href={`/${shop.slug}/products`} className="font-bold text-sm sm:text-base hover:underline truncate text-[var(--store-text)]">
-                                        {product.name}
-                                    </Link>
-                                    <span className="text-xs sm:text-sm font-bold opacity-75 text-[var(--store-text)]">
-                                        {Number(price).toLocaleString()} MMK
-                                    </span>
-                                </div>
-                            </motion.div>
-                        );
-                    })}
+                    {featuredProducts.map((product, i) => (
+                        <StorefrontProductCard key={product.id} shop={shop} product={product} index={i} />
+                    ))}
 
                     {featuredProducts.length === 0 && (
                         <div className="col-span-full py-20 text-center opacity-70 border border-dashed border-white/20 rounded-2xl">

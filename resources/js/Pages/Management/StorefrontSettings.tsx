@@ -5,7 +5,7 @@ import ManagementHeader from '@/components/ManagementHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ExternalLink, Check, Copy, Sparkles, Palette, ShoppingBag, Eye } from 'lucide-react';
+import { ExternalLink, Check, Copy, Sparkles, Palette, ShoppingBag, Eye, MessageCircle } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 
 interface ThemePreset {
@@ -45,6 +45,14 @@ interface StorefrontSettingsProps {
                 accent_color?: string;
                 card_bg?: string;
             };
+            contact?: {
+                phone?: string | null;
+                telegram?: string | null;
+                facebook?: string | null;
+                tiktok?: string | null;
+                address?: string | null;
+                hours?: string | null;
+            };
         };
     };
     products: Array<{
@@ -73,6 +81,14 @@ interface StorefrontFormData {
             text_color: string;
             accent_color: string;
             card_bg: string;
+        };
+        contact: {
+            phone: string;
+            telegram: string;
+            facebook: string;
+            tiktok: string;
+            address: string;
+            hours: string;
         };
     };
 }
@@ -105,8 +121,18 @@ export default function StorefrontSettings({ shop, products }: StorefrontSetting
                 accent_color: initialTheme.accent_color || '#ffffff',
                 card_bg: initialTheme.card_bg || '#18181b',
             },
+            contact: {
+                phone: shop.settings?.contact?.phone || '',
+                telegram: shop.settings?.contact?.telegram || '',
+                facebook: shop.settings?.contact?.facebook || '',
+                tiktok: shop.settings?.contact?.tiktok || '',
+                address: shop.settings?.contact?.address || '',
+                hours: shop.settings?.contact?.hours || '',
+            },
         },
     });
+
+    const formErrors = errors as Record<string, string | undefined>;
 
     // Synchronize form values whenever the active shop changes (e.g. via top-left shop switcher)
     useEffect(() => {
@@ -134,6 +160,14 @@ export default function StorefrontSettings({ shop, products }: StorefrontSetting
                     text_color: currentTheme.text_color || '#f4f4f5',
                     accent_color: currentTheme.accent_color || '#ffffff',
                     card_bg: currentTheme.card_bg || '#18181b',
+                },
+                contact: {
+                    phone: shop.settings?.contact?.phone || '',
+                    telegram: shop.settings?.contact?.telegram || '',
+                    facebook: shop.settings?.contact?.facebook || '',
+                    tiktok: shop.settings?.contact?.tiktok || '',
+                    address: shop.settings?.contact?.address || '',
+                    hours: shop.settings?.contact?.hours || '',
                 },
             },
         });
@@ -528,6 +562,128 @@ export default function StorefrontSettings({ shop, products }: StorefrontSetting
                                     </Button>
                                 </div>
                                 {errors.slug && <span className="text-xs text-red-500">{errors.slug}</span>}
+                            </div>
+                        </div>
+
+                        {/* Section 5: Contact Us & Social Channels */}
+                        <div className="p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 flex flex-col gap-4">
+                            <div>
+                                <h3 className="font-black text-sm uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                                    <MessageCircle className="w-4 h-4 text-zinc-500" /> Contact Us &amp; Social Links
+                                </h3>
+                                <p className="text-xs text-zinc-500 mt-1">
+                                    Leave blank any channel your shop does not use — only filled links appear on your storefront Contact page and footer.
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_phone">Customer Support Phone</Label>
+                                    <Input
+                                        id="contact_phone"
+                                        value={data.settings.contact.phone}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, phone: e.target.value },
+                                            })
+                                        }
+                                        placeholder="e.g. 09 123 456 789"
+                                    />
+                                    {formErrors['settings.contact.phone'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.phone']}</span>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_telegram">Telegram</Label>
+                                    <Input
+                                        id="contact_telegram"
+                                        value={data.settings.contact.telegram}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, telegram: e.target.value },
+                                            })
+                                        }
+                                        placeholder="https://t.me/yourshop or @yourshop"
+                                    />
+                                    {formErrors['settings.contact.telegram'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.telegram']}</span>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_facebook">Facebook</Label>
+                                    <Input
+                                        id="contact_facebook"
+                                        value={data.settings.contact.facebook}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, facebook: e.target.value },
+                                            })
+                                        }
+                                        placeholder="https://facebook.com/yourshop"
+                                    />
+                                    {formErrors['settings.contact.facebook'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.facebook']}</span>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_tiktok">TikTok</Label>
+                                    <Input
+                                        id="contact_tiktok"
+                                        value={data.settings.contact.tiktok}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, tiktok: e.target.value },
+                                            })
+                                        }
+                                        placeholder="https://www.tiktok.com/@yourshop or @yourshop"
+                                    />
+                                    {formErrors['settings.contact.tiktok'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.tiktok']}</span>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_address">Store Pickup / Office Address</Label>
+                                    <Input
+                                        id="contact_address"
+                                        value={data.settings.contact.address}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, address: e.target.value },
+                                            })
+                                        }
+                                        placeholder="Optional street, township, city"
+                                    />
+                                    {formErrors['settings.contact.address'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.address']}</span>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="contact_hours">Business Hours</Label>
+                                    <Input
+                                        id="contact_hours"
+                                        value={data.settings.contact.hours}
+                                        onChange={(e) =>
+                                            setData('settings', {
+                                                ...data.settings,
+                                                contact: { ...data.settings.contact, hours: e.target.value },
+                                            })
+                                        }
+                                        placeholder="e.g. Daily 9:00 AM - 8:00 PM"
+                                    />
+                                    {formErrors['settings.contact.hours'] && (
+                                        <span className="text-xs text-red-500">{formErrors['settings.contact.hours']}</span>
+                                    )}
+                                </div>
                             </div>
                         </div>
 

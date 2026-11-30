@@ -19,7 +19,10 @@ use App\Http\Controllers\Management\UserController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\SalesOrderController;
 use App\Http\Controllers\StockAdjustmentController;
+use App\Http\Controllers\StorefrontAuthController;
+use App\Http\Controllers\StorefrontCheckoutController;
 use App\Http\Controllers\StorefrontController;
+use App\Http\Controllers\StorefrontProfileController;
 use App\Models\Shop;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -56,7 +59,7 @@ Route::post('/switch-shop', [AuthController::class, 'switchShop'])->name('switch
 | Authenticated Application Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:web')->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -87,6 +90,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory/{product}/edit', [InventoryController::class, 'edit'])->name('inventory.edit');
     Route::put('/inventory/{product}', [InventoryController::class, 'update'])->name('inventory.update');
     Route::post('/inventory/{product}/toggle-active', [InventoryController::class, 'toggleActive'])->name('inventory.toggle-active');
+    Route::post('/inventory/{product}/toggle-published', [InventoryController::class, 'togglePublished'])->name('inventory.toggle-published');
     Route::delete('/inventory/{product}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
 
     // Sales Orders & Courier Settlements
@@ -148,7 +152,35 @@ Route::middleware('auth')->group(function () {
 | Public Storefront Dynamic Routes (Must be at the end to prevent collisions)
 |--------------------------------------------------------------------------
 */
+Route::get('/auth/google/callback', [StorefrontAuthController::class, 'handleGoogleCallback'])
+    ->name('storefront.google.callback');
+
 Route::prefix('{shop:slug}')->name('storefront.')->group(function () {
     Route::get('/', [StorefrontController::class, 'index'])->name('home');
     Route::get('/products', [StorefrontController::class, 'products'])->name('products');
+    Route::get('/products/{productId}', [StorefrontController::class, 'show'])->whereNumber('productId')->name('product.show');
+    Route::get('/contact', [StorefrontController::class, 'contact'])->name('contact');
+
+    Route::get('/login', [StorefrontAuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [StorefrontAuthController::class, 'login'])->name('login.submit');
+    Route::get('/register', [StorefrontAuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [StorefrontAuthController::class, 'register'])->name('register.submit');
+    Route::post('/logout', [StorefrontAuthController::class, 'logout'])->name('logout');
+    Route::get('/auth/google/redirect', [StorefrontAuthController::class, 'redirectToGoogle'])->name('google.redirect');
+
+    Route::get('/account', [StorefrontProfileController::class, 'index'])->name('account');
+    Route::get('/account/orders', [StorefrontProfileController::class, 'orders'])->name('account.orders');
+    Route::get('/account/orders/{orderId}', [StorefrontProfileController::class, 'orderShow'])->whereNumber('orderId')->name('account.orders.show');
+    Route::post('/account/orders/{orderId}/cancel', [StorefrontProfileController::class, 'cancelOrder'])->whereNumber('orderId')->name('account.orders.cancel');
+    Route::get('/account/addresses', [StorefrontProfileController::class, 'addresses'])->name('account.addresses');
+    Route::get('/account/profile', [StorefrontProfileController::class, 'profile'])->name('account.profile');
+    Route::put('/account/profile', [StorefrontProfileController::class, 'updateProfile'])->name('account.profile.update');
+    Route::post('/account/addresses', [StorefrontProfileController::class, 'storeAddress'])->name('account.addresses.store');
+    Route::put('/account/addresses/{addressId}', [StorefrontProfileController::class, 'updateAddress'])->whereNumber('addressId')->name('account.addresses.update');
+    Route::delete('/account/addresses/{addressId}', [StorefrontProfileController::class, 'destroyAddress'])->whereNumber('addressId')->name('account.addresses.destroy');
+    Route::post('/account/addresses/{addressId}/default', [StorefrontProfileController::class, 'setDefaultAddress'])->whereNumber('addressId')->name('account.addresses.default');
+
+    Route::get('/checkout', [StorefrontCheckoutController::class, 'create'])->name('checkout');
+    Route::post('/checkout', [StorefrontCheckoutController::class, 'store'])->name('checkout.store');
+    Route::get('/orders/{orderId}/confirmation', [StorefrontCheckoutController::class, 'confirmation'])->whereNumber('orderId')->name('checkout.confirmation');
 });

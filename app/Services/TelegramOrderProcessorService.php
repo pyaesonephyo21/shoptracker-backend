@@ -16,7 +16,8 @@ class TelegramOrderProcessorService
     public function __construct(
         private readonly TelegramService $telegramService,
         private readonly AiAddressParserService $parserService,
-        private readonly SalesOrderService $salesOrderService
+        private readonly SalesOrderService $salesOrderService,
+        private readonly ProductPricingService $productPricingService = new ProductPricingService
     ) {}
 
     /**
@@ -212,6 +213,8 @@ class TelegramOrderProcessorService
                 'paid_amount' => (float) ($parsedData['paid_amount'] ?? 0),
                 'note' => 'Created automatically from Telegram',
             ];
+
+            $orderItems = $this->productPricingService->applyProductPromotionsToCartItems($shop->id, $orderItems);
 
             $order = $this->salesOrderService->createOrder($orderData, $orderItems);
 

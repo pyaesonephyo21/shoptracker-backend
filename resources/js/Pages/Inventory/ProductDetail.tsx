@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { twMerge } from 'tailwind-merge';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Eye, EyeOff } from 'lucide-react';
 
 export default function ProductDetail({ product, latestCost, latestRetailPrice, pendingCost }: { product: Product, latestCost: number, latestRetailPrice: number, pendingCost: number }) {
     const [activeTab, setActiveTab] = useState<'activity' | 'batches'>('activity');
@@ -51,6 +51,12 @@ export default function ProductDetail({ product, latestCost, latestRetailPrice, 
     const handleToggleActive = () => {
         router.post(`/inventory/${product.id}/toggle-active`, {}, {
             onSuccess: () => setIsArchiveDialogOpen(false)
+        });
+    };
+
+    const handleTogglePublished = () => {
+        router.post(`/inventory/${product.id}/toggle-published`, {}, {
+            preserveScroll: true,
         });
     };
 
@@ -142,15 +148,47 @@ export default function ProductDetail({ product, latestCost, latestRetailPrice, 
                                 {product.name}
                             </h2>
 
-                            {product.category && (
-                                <Link
-                                    href={`/inventory?category_id=${product.category.id}`}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-700 shadow-xs border border-zinc-200 dark:border-zinc-700 mb-6 transition-colors"
-                                >
-                                    <span className="text-[10px] text-zinc-400">Category:</span>
-                                    <span>{product.category.name}</span>
-                                </Link>
+                            {product.description && (
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed mb-3 whitespace-pre-line">
+                                    {product.description}
+                                </p>
                             )}
+
+                            <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
+                                {product.category && (
+                                    <Link
+                                        href={`/inventory?category_id=${product.category.id}`}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-700 shadow-xs border border-zinc-200 dark:border-zinc-700 transition-colors"
+                                    >
+                                        <span className="text-[10px] text-zinc-400">Category:</span>
+                                        <span>{product.category.name}</span>
+                                    </Link>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={handleTogglePublished}
+                                    className={twMerge(
+                                        "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-colors",
+                                        product.is_published !== false
+                                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                                            : "bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200"
+                                    )}
+                                    title="Click to toggle storefront visibility"
+                                >
+                                    {product.is_published !== false ? (
+                                        <>
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>Shown on Storefront</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <EyeOff className="w-3.5 h-3.5" />
+                                            <span>Hidden on Storefront</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
 
                             <Button
                                 variant={product.is_active ? "outline" : "default"}
@@ -183,12 +221,36 @@ export default function ProductDetail({ product, latestCost, latestRetailPrice, 
                                 <span className="text-sm font-medium text-zinc-500">Retail Price</span>
                                 <span className="text-sm font-bold text-black dark:text-white">{displayRetailPrice} MMK</span>
                             </div>
-                            <div className="flex justify-between mb-6">
+                            {product.promo_price != null && Number(product.promo_price) > 0 && (
+                                <div className="flex justify-between mb-4">
+                                    <span className="text-sm font-medium text-zinc-500">Promo Price</span>
+                                    <span className="text-sm font-bold text-rose-600 dark:text-rose-400">{formatMMK(product.promo_price)} MMK</span>
+                                </div>
+                            )}
+                            <div className="flex justify-between mb-4">
                                 <span className="text-sm font-medium text-zinc-500">Cost Price <span className="text-[10px] text-zinc-400">(Latest)</span></span>
                                 <span className="text-sm font-bold text-black dark:text-white">{formatMMK(latestCost || 0)} MMK</span>
                             </div>
 
-                            <Button onClick={() => router.visit(`/inventory/${product.id}/adjust`)} variant="outline" className="w-full h-12 tracking-widest uppercase font-bold bg-white dark:bg-black">
+                            {product.bundle_tiers && product.bundle_tiers.length > 0 && (
+                                <div className="mb-5 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                                    <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 block mb-2">
+                                        Bundle Deals
+                                    </span>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {product.bundle_tiers.map((tier, idx) => (
+                                            <span
+                                                key={idx}
+                                                className="text-xs font-bold px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
+                                            >
+                                                {tier.quantity} for {formatMMK(tier.price)} MMK
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            <Button onClick={() => router.visit(`/inventory/${product.id}/adjust`)} variant="outline" className="w-full h-12 tracking-widest uppercase font-bold bg-white dark:bg-black mt-2">
                                 ADJUST STOCK
                             </Button>
                         </div>

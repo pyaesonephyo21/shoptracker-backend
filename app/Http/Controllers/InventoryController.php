@@ -30,6 +30,7 @@ class InventoryController extends Controller
                 'type' => $request->type,
                 'category_id' => $request->category_id,
                 'status' => $status,
+                'storefront' => $request->storefront,
                 'filter' => $request->filter,
             ]);
 
@@ -45,6 +46,7 @@ class InventoryController extends Controller
                 'filter' => $request->filter ?? '',
                 'category_id' => $request->category_id ?? '',
                 'status' => $status,
+                'storefront' => $request->storefront ?? '',
             ],
         ]);
     }
@@ -96,12 +98,20 @@ class InventoryController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($validated, $skuService, $request) {
+            $bundleTiers = $this->sanitizeBundleTiers($validated['bundle_tiers'] ?? null);
+            $retailPrice = $this->resolveBaseRetailPrice($validated['retail_price'] ?? 0, $validated['variants']);
+            $promoPrice = ! empty($validated['promo_price']) ? (float) $validated['promo_price'] : null;
+
             $product = Product::create([
                 'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
                 'category_id' => $validated['category_id'] ?? null,
                 'type' => $validated['type'],
+                'is_published' => $request->boolean('is_published', true),
                 'base_cost' => $validated['base_cost'] ?? 0,
-                'retail_price' => $validated['retail_price'] ?? 0,
+                'retail_price' => $retailPrice,
+                'promo_price' => $promoPrice,
+                'bundle_tiers' => $bundleTiers,
                 'variant_options' => $validated['variant_options'] ?? null,
             ]);
 
@@ -157,12 +167,20 @@ class InventoryController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($validated, $request, $product) {
+            $bundleTiers = $this->sanitizeBundleTiers($validated['bundle_tiers'] ?? null);
+            $retailPrice = $this->resolveBaseRetailPrice($validated['retail_price'] ?? 0, $validated['variants']);
+            $promoPrice = ! empty($validated['promo_price']) ? (float) $validated['promo_price'] : null;
+
             $product->update([
                 'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
                 'category_id' => $validated['category_id'] ?? null,
                 'type' => $validated['type'],
+                'is_published' => $request->boolean('is_published', $product->is_published ?? true),
                 'base_cost' => $validated['base_cost'] ?? 0,
-                'retail_price' => $validated['retail_price'] ?? 0,
+                'retail_price' => $retailPrice,
+                'promo_price' => $promoPrice,
+                'bundle_tiers' => $bundleTiers,
                 'variant_options' => $validated['variant_options'] ?? null,
             ]);
 
@@ -242,6 +260,17 @@ class InventoryController extends Controller
         return back()->with('success', "Product {$statusMessage} successfully.");
     }
 
+    public function togglePublished(Product $product): RedirectResponse
+    {
+        $product->update([
+            'is_published' => ! $product->is_published,
+        ]);
+
+        $statusMessage = $product->is_published ? 'shown on storefront' : 'hidden from storefront';
+
+        return back()->with('success', "Product {$statusMessage} successfully.");
+    }
+
     public function restoreVariant($id)
     {
         $variant = ProductVariant::withTrashed()
@@ -267,6 +296,10 @@ class InventoryController extends Controller
             $variant->update(['retail_price' => $retailPrice]);
             $variant->batches()->update(['retail_price' => $retailPrice]);
             $variant->purchaseOrderItems()->update(['retail_price' => $retailPrice]);
+
+            if ($variant->product && (float) $variant->product->retail_price <= 0 && (float) $retailPrice > 0) {
+                $variant->product->update(['retail_price' => $retailPrice]);
+            }
         });
 
         if ($request->wantsJson()) {
@@ -274,5 +307,59 @@ class InventoryController extends Controller
         }
 
         return back()->with('success', 'Retail price updated successfully.');
+    }
+
+    /**
+     * @param  array<int, mixed>|null  $rawTiers
+     * @return array<int, array{quantity: int, price: float}>|null
+     */
+    private function sanitizeBundleTiers(?array $rawTiers): ?array
+    {
+        if (empty($rawTiers)) {
+            return null;
+        }
+
+        $tiers = [];
+        foreach ($rawTiers as $tier) {
+            if (! is_array($tier)) {
+                continue;
+            }
+            $qty = (int) ($tier['quantity'] ?? 0);
+            $price = (float) ($tier['price'] ?? 0);
+            if ($qty >= 2 && $price > 0) {
+                $tiers[] = [
+                    'quantity' => $qty,
+                    'price' => $price,
+                ];
+            }
+        }
+
+        if (empty($tiers)) {
+            return null;
+        }
+
+        usort($tiers, static fn (array $a, array $b): int => $a['quantity'] <=> $b['quantity']);
+
+        return array_values($tiers);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $variants
+     */
+    private function resolveBaseRetailPrice(mixed $explicitRetailPrice, array $variants): float
+    {
+        $base = (float) ($explicitRetailPrice ?? 0);
+        if ($base > 0) {
+            return $base;
+        }
+
+        $variantPrices = [];
+        foreach ($variants as $v) {
+            if (isset($v['retail_price']) && (float) $v['retail_price'] > 0) {
+                $variantPrices[] = (float) $v['retail_price'];
+            }
+        }
+
+        return ! empty($variantPrices) ? (float) min($variantPrices) : 0.0;
     }
 }

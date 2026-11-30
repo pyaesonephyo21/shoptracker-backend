@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import StorefrontLayout from '@/Layouts/StorefrontLayout';
+import StorefrontLayout, { StorefrontShop } from '@/Layouts/StorefrontLayout';
+import StorefrontProductCard from '@/components/storefront/StorefrontProductCard';
+import StorefrontSelect from '@/components/storefront/StorefrontSelect';
 import { motion } from 'motion/react';
-import { ShoppingBag, Search, SlidersHorizontal, ArrowUpDown } from 'lucide-react';
+import { ShoppingBag, Search } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 
 interface CategoryItem {
@@ -11,7 +13,7 @@ interface CategoryItem {
 }
 
 interface ProductsProps {
-    shop: { name: string; slug: string; settings?: any };
+    shop: StorefrontShop;
     categories: CategoryItem[];
     products: {
         data: any[];
@@ -96,15 +98,16 @@ export default function Products({ shop, categories, products, filters }: Produc
                         </form>
 
                         <div className="flex items-center gap-2 self-end sm:self-auto">
-                            <select
+                            <StorefrontSelect
+                                ariaLabel="Sort products"
                                 value={filters.sort || 'latest'}
-                                onChange={(e) => handleSortChange(e.target.value)}
-                                className="px-4 py-2.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white shadow-xs cursor-pointer"
-                            >
-                                <option value="latest">Newest First</option>
-                                <option value="price_asc">Price: Low to High</option>
-                                <option value="price_desc">Price: High to Low</option>
-                            </select>
+                                onValueChange={handleSortChange}
+                                options={[
+                                    { value: 'latest', label: 'Newest First' },
+                                    { value: 'price_asc', label: 'Price: Low to High' },
+                                    { value: 'price_desc', label: 'Price: High to Low' },
+                                ]}
+                            />
                         </div>
                     </div>
 
@@ -138,53 +141,9 @@ export default function Products({ shop, categories, products, filters }: Produc
 
                 {/* Product Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-                    {products.data.map((product: any, i: number) => {
-                        const img = product.image_url || product.media?.[0]?.original_url;
-                        const price = product.variants?.[0]?.retail_price || product.retail_price || 0;
-
-                        return (
-                            <motion.div
-                                key={product.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.35, delay: i * 0.04 }}
-                                className="group flex flex-col"
-                            >
-                                <Link 
-                                    href={`/${shop.slug}/products`}
-                                    style={{ backgroundColor: 'var(--store-card)' }}
-                                    className="relative aspect-[4/5] rounded-2xl overflow-hidden mb-3 border border-white/10 flex items-center justify-center shadow-md"
-                                >
-                                    {img ? (
-                                        <img 
-                                            src={img} 
-                                            alt={product.name}
-                                            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center opacity-40 text-white">
-                                            <ShoppingBag className="w-10 h-10" />
-                                        </div>
-                                    )}
-
-                                    {product.category && (
-                                        <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                                            {product.category.name}
-                                        </span>
-                                    )}
-                                </Link>
-                                
-                                <div className="flex flex-col gap-1">
-                                    <Link href={`/${shop.slug}/products`} className="font-bold text-sm sm:text-base hover:underline truncate text-[var(--store-text)]">
-                                        {product.name}
-                                    </Link>
-                                    <span className="text-xs sm:text-sm font-bold opacity-75 text-[var(--store-text)]">
-                                        {Number(price).toLocaleString()} MMK
-                                    </span>
-                                </div>
-                            </motion.div>
-                        );
-                    })}
+                    {products.data.map((product: any, i: number) => (
+                        <StorefrontProductCard key={product.id} shop={shop} product={product} index={i} />
+                    ))}
 
                     {products.data.length === 0 && (
                         <div className="col-span-full py-24 text-center text-zinc-500 border border-dashed border-zinc-300 dark:border-zinc-800 rounded-2xl">

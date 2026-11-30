@@ -360,6 +360,10 @@ class PurchaseOrderService
                 }
                 $variant->update($updateData);
 
+                if ($retailPrice !== null && $retailPrice > 0 && $variant->product && (float) $variant->product->retail_price <= 0) {
+                    $variant->product->update(['retail_price' => $retailPrice]);
+                }
+
                 // Update item cumulative received quantity and allocations
                 $item->received_quantity = ($item->received_quantity ?? 0) + $shipmentQty;
                 $item->allocated_cargo_fee = ($item->allocated_cargo_fee ?? 0) + $rowCargoFee;

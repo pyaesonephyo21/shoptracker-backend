@@ -155,12 +155,25 @@ export default function SalesDetail({ order }: { order: SalesOrder }) {
         });
     };
 
-    const renderDiscountBadge = (type?: string, value?: number) => {
+    const renderDiscountBadge = (type?: string, value?: number, perUnit = false) => {
         if (!type || !value || type === "none") return null;
         if (type === "percent") return <span className="text-[10px] text-green-600 font-bold ml-1">({value}% OFF)</span>;
-        if (type === "fixed") return <span className="text-[10px] text-green-600 font-bold ml-1">(-{formatMMK(value)})</span>;
+        if (type === "fixed") {
+            return (
+                <span className="text-[10px] text-green-600 font-bold ml-1">
+                    (-{formatMMK(value)}{perUnit ? "/unit" : ""})
+                </span>
+            );
+        }
         return null;
     };
+
+    const itemsRegularSubtotal = order.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+    const itemsDiscountTotal = Math.max(
+        0,
+        order.items.reduce((sum, item) => sum + Math.max(0, item.quantity * item.price - item.total), 0)
+    );
+    const totalCustomerSavings = itemsDiscountTotal + Math.max(0, order.financials.discount || 0);
 
     const CostRow = ({ label, value, isBold = false, color = "text-black dark:text-white", prefix = "" }: any) => (
         <div className="flex justify-between mb-2">
@@ -302,7 +315,20 @@ export default function SalesDetail({ order }: { order: SalesOrder }) {
                         <div className="p-6 bg-zinc-50 dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between">
                             <div>
                                 <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block mb-4">Customer Receipt</span>
-                                <CostRow label="Subtotal" value={order.financials.subtotal} />
+                                {itemsDiscountTotal > 0 ? (
+                                    <>
+                                        <CostRow label="Regular Items Price" value={itemsRegularSubtotal} />
+                                        <CostRow
+                                            label="Item & Bundle Discounts"
+                                            value={itemsDiscountTotal}
+                                            prefix="-"
+                                            color="text-green-600 dark:text-green-500"
+                                        />
+                                        <CostRow label="Subtotal" value={order.financials.subtotal} isBold />
+                                    </>
+                                ) : (
+                                    <CostRow label="Subtotal" value={order.financials.subtotal} />
+                                )}
 
                                 {order.financials.discount > 0 && (
                                     <div className="mb-2">
@@ -332,6 +358,13 @@ export default function SalesDetail({ order }: { order: SalesOrder }) {
                                     <span className="text-black dark:text-white font-black text-sm uppercase">Grand Total</span>
                                     <span className="text-black dark:text-white font-black text-xl">{formatMMK(order.financials.grand_total)} MMK</span>
                                 </div>
+
+                                {totalCustomerSavings > 0 && (
+                                    <div className="mt-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 flex justify-between items-center text-[11px] font-bold text-green-600 dark:text-green-400">
+                                        <span>Total Customer Savings</span>
+                                        <span>-{formatMMK(totalCustomerSavings)} MMK</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -423,7 +456,7 @@ export default function SalesDetail({ order }: { order: SalesOrder }) {
                                             <h4 className="font-bold text-black dark:text-white text-base mb-1">{item.product_name}</h4>
                                             <div className="flex items-center flex-wrap gap-2">
                                                 <span className="text-sm text-zinc-500">{item.quantity} x {formatMMK(item.price)}</span>
-                                                {item.discount_type !== "none" ? renderDiscountBadge(item.discount_type, item.discount_value) : hasDiscount && (
+                                                {item.discount_type !== "none" ? renderDiscountBadge(item.discount_type, item.discount_value, true) : hasDiscount && (
                                                     <span className="text-[10px] text-green-600 font-bold">(DISCOUNTED)</span>
                                                 )}
                                             </div>

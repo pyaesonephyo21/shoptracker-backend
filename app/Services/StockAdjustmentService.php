@@ -15,6 +15,58 @@ use Illuminate\Support\Facades\DB;
 class StockAdjustmentService
 {
     /**
+     * Adjust stock for multiple variants atomically inside a single transaction.
+     *
+     * @param  array<int, array{product_variant_id: int, quantity: int}>  $items
+     * @return array<int, StockAdjustment>
+     */
+    public function adjustMultipleStock(
+        array $items,
+        string $actionType,
+        string $reason,
+        ?string $note = null,
+        string $batchPricingMode = 'new',
+        ?int $selectedBatchId = null,
+        ?float $unitCost = null,
+        ?float $retailPrice = null,
+        bool $updateVariantRetailPrice = false
+    ): array {
+        return DB::transaction(function () use (
+            $items,
+            $actionType,
+            $reason,
+            $note,
+            $batchPricingMode,
+            $selectedBatchId,
+            $unitCost,
+            $retailPrice,
+            $updateVariantRetailPrice
+        ): array {
+            $adjustments = [];
+
+            foreach ($items as $item) {
+                $signedQty = $actionType === 'remove'
+                    ? -(int) $item['quantity']
+                    : (int) $item['quantity'];
+
+                $adjustments[] = $this->adjustStock(
+                    (int) $item['product_variant_id'],
+                    $signedQty,
+                    $reason,
+                    $note,
+                    $batchPricingMode,
+                    $selectedBatchId,
+                    $unitCost,
+                    $retailPrice,
+                    $updateVariantRetailPrice
+                );
+            }
+
+            return $adjustments;
+        });
+    }
+
+    /**
      * Adjust stock for a product, log the adjustment, and update product stock.
      */
     public function adjustStock(
@@ -22,7 +74,7 @@ class StockAdjustmentService
         int $quantity,
         string $reason,
         ?string $note = null,
-        ?string $batchPricingMode = 'default',
+        ?string $batchPricingMode = 'new',
         ?int $selectedBatchId = null,
         ?float $unitCost = null,
         ?float $retailPrice = null,
@@ -39,7 +91,7 @@ class StockAdjustmentService
             $retailPrice,
             $updateVariantRetailPrice
         ) {
-            $variant = ProductVariant::with('product')->lockForUpdate()->findOrFail($productVariantId);
+            $variant = ProductVariant::withTrashed()->with('product')->lockForUpdate()->findOrFail($productVariantId);
             $shopId = $variant->product->shop_id;
 
             $newStockLevel = $variant->stock_quantity + $quantity;
@@ -177,6 +229,9 @@ class StockAdjustmentService
 
             if ($quantity > 0 && ($updateVariantRetailPrice || $variant->retail_price === null) && $resolvedRetailPrice !== null && $resolvedRetailPrice > 0) {
                 $variantUpdates['retail_price'] = $resolvedRetailPrice;
+                if ($variant->product && (float) $variant->product->retail_price <= 0) {
+                    $variant->product->update(['retail_price' => $resolvedRetailPrice]);
+                }
             }
 
             $variant->update($variantUpdates);

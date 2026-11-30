@@ -55,10 +55,18 @@ export interface ProductVariant {
     deleted_at?: string | null;
 }
 
+export interface BundleTier {
+    quantity: number;
+    price: number;
+}
+
 export interface Product {
     id: number;
     name: string;
+    description?: string | null;
     retail_price: number;
+    promo_price?: number | null;
+    bundle_tiers?: BundleTier[] | null;
     base_cost: number;
     image_url?: string | null;
     image?: string | File | null;
@@ -68,18 +76,23 @@ export interface Product {
     type: "local" | "global";
     status: "in_stock" | "out_of_stock";
     is_active?: boolean;
+    is_published?: boolean;
     product_variant_id: number;
     variant_options: VariantOption[] | null;
     variants?: ProductVariant[];
 }
 
-export interface StockAdjustmentRequest {
-    product_variant_id: string;
-    action_type: 'add' | 'remove';
+export interface StockAdjustmentItemInput {
+    product_variant_id: number;
     quantity: string | number;
+}
+
+export interface StockAdjustmentRequest {
+    items: StockAdjustmentItemInput[];
+    action_type: 'add' | 'remove';
     reason: 'damage' | 'loss' | 'return' | 'correction';
     note?: string;
-    batch_pricing_mode?: 'default' | 'existing' | 'new';
+    batch_pricing_mode?: 'existing' | 'new';
     selected_batch_id?: string | number;
     unit_cost?: string | number;
     retail_price?: string | number;

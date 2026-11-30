@@ -1,0 +1,3548 @@
+{
+  "states": [
+    {
+      "pcode": "MMR013",
+      "name_en": "Yangon",
+      "name_mm": "ရန်ကုန်တိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 1
+    },
+    {
+      "pcode": "MMR010",
+      "name_en": "Mandalay",
+      "name_mm": "မန္တလေးတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 2
+    },
+    {
+      "pcode": "MMR018",
+      "name_en": "Nay Pyi Taw",
+      "name_mm": "နေပြည်တော်",
+      "type": "Union Territory",
+      "sort_order": 3
+    },
+    {
+      "pcode": "MMR017",
+      "name_en": "Ayeyarwady",
+      "name_mm": "ဧရာဝတီတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 4
+    },
+    {
+      "pcode": "MMR007",
+      "name_en": "Bago",
+      "name_mm": "ပဲခူးတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 5
+    },
+    {
+      "pcode": "MMR004",
+      "name_en": "Chin",
+      "name_mm": "ချင်းပြည်နယ်",
+      "type": "State",
+      "sort_order": 6
+    },
+    {
+      "pcode": "MMR001",
+      "name_en": "Kachin",
+      "name_mm": "ကချင်ပြည်နယ်",
+      "type": "State",
+      "sort_order": 7
+    },
+    {
+      "pcode": "MMR002",
+      "name_en": "Kayah",
+      "name_mm": "ကယားပြည်နယ်",
+      "type": "State",
+      "sort_order": 8
+    },
+    {
+      "pcode": "MMR003",
+      "name_en": "Kayin",
+      "name_mm": "ကရင်ပြည်နယ်",
+      "type": "State",
+      "sort_order": 9
+    },
+    {
+      "pcode": "MMR009",
+      "name_en": "Magway",
+      "name_mm": "မကွေးတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 10
+    },
+    {
+      "pcode": "MMR011",
+      "name_en": "Mon",
+      "name_mm": "မွန်ပြည်နယ်",
+      "type": "State",
+      "sort_order": 11
+    },
+    {
+      "pcode": "MMR012",
+      "name_en": "Rakhine",
+      "name_mm": "ရခိုင်ပြည်နယ်",
+      "type": "State",
+      "sort_order": 12
+    },
+    {
+      "pcode": "MMR005",
+      "name_en": "Sagaing",
+      "name_mm": "စစ်ကိုင်းတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 13
+    },
+    {
+      "pcode": "MMR014",
+      "name_en": "Shan",
+      "name_mm": "ရှမ်းပြည်နယ်",
+      "type": "State",
+      "sort_order": 14
+    },
+    {
+      "pcode": "MMR006",
+      "name_en": "Tanintharyi",
+      "name_mm": "တနင်္သာရီတိုင်းဒေသကြီး",
+      "type": "Region",
+      "sort_order": 15
+    }
+  ],
+  "townships": [
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001010701",
+      "name_en": "Bhamo",
+      "name_mm": "ဗန်းမော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001005701",
+      "name_en": "Chipwi",
+      "name_mm": "ချီဖွေ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001009701",
+      "name_en": "Hpakant",
+      "name_mm": "ဖားကန့်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001003701",
+      "name_en": "Injangyang",
+      "name_mm": "အင်ဂျန်းယန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001018701",
+      "name_en": "Khaunglanhpu",
+      "name_mm": "ခေါင်လန်ဖူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001016701",
+      "name_en": "Machanbaw",
+      "name_mm": "မချမ်းဘော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001013701",
+      "name_en": "Mansi",
+      "name_mm": "မံစီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001008701",
+      "name_en": "Mogaung",
+      "name_mm": "မိုးကောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001007701",
+      "name_en": "Mohnyin",
+      "name_mm": "မိုးညှင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001012701",
+      "name_en": "Momauk",
+      "name_mm": "မိုးမောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001001701",
+      "name_en": "Myitkyina",
+      "name_mm": "မြစ်ကြီးနား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001017701",
+      "name_en": "Nawngmun",
+      "name_mm": "နောင်မွန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001014701",
+      "name_en": "Puta-O",
+      "name_mm": "ပူတာအို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001011701",
+      "name_en": "Shwegu",
+      "name_mm": "ရွှေကူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001015701",
+      "name_en": "Sumprabum",
+      "name_mm": "ဆွမ်ပရာဘွမ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001004701",
+      "name_en": "Tanai",
+      "name_mm": "တနိုင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001006701",
+      "name_en": "Tsawlaw",
+      "name_mm": "ဆော့လော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001002701",
+      "name_en": "Waingmaw",
+      "name_mm": "ဝိုင်းမော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001012703",
+      "name_en": "Dawthponeyan",
+      "name_mm": "ဒေါ့ဖုန်းယန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001007702",
+      "name_en": "Hopin",
+      "name_mm": "ဟိုပင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001007703",
+      "name_en": "Inn Taw Gyi",
+      "name_mm": "အင်းတော်ကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001009702",
+      "name_en": "Kamaing",
+      "name_mm": "ကာမိုင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001002703",
+      "name_en": "Kan Paik Ti",
+      "name_mm": "ကန်ပိုက်တီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001012702",
+      "name_en": "Lwegel",
+      "name_mm": "လွယ်ဂျယ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001011702",
+      "name_en": "Myo Hla",
+      "name_mm": "မြို့လှ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001007705",
+      "name_en": "Nam Mar",
+      "name_mm": "နန်းမား",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001007704",
+      "name_en": "Nam Mun",
+      "name_mm": "နန့်မွန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001008702",
+      "name_en": "Nammatee",
+      "name_mm": "နမ္မတီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001005702",
+      "name_en": "Pang War",
+      "name_mm": "ပန်ဝါ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001017702",
+      "name_en": "Pannandin",
+      "name_mm": "ပန်နန်းဒင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001002702",
+      "name_en": "Sadung",
+      "name_mm": "ဆဒုံး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001004702",
+      "name_en": "Shin Bway Yang",
+      "name_mm": "ရှင်ဗွေယန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR001",
+      "pcode": "MMR001001702",
+      "name_en": "Sinbo",
+      "name_mm": "ဆင်ဘို",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002005701",
+      "name_en": "Bawlake",
+      "name_mm": "ဘောလခဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002002701",
+      "name_en": "Demoso",
+      "name_mm": "ဒီးမော့ဆို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002006701",
+      "name_en": "Hpasawng",
+      "name_mm": "ဖားဆောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002003701",
+      "name_en": "Hpruso",
+      "name_mm": "ဖရူဆို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002001701",
+      "name_en": "Loikaw",
+      "name_mm": "လွိုင်ကော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002007701",
+      "name_en": "Mese",
+      "name_mm": "မယ်စဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002004701",
+      "name_en": "Shadaw",
+      "name_mm": "ရှားတော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002001702",
+      "name_en": "Loilen Lay",
+      "name_mm": "လွိုင်လင်လေး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002002702",
+      "name_en": "Nan Mei Khon",
+      "name_mm": "နန်းမယ်ခုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR002",
+      "pcode": "MMR002005702",
+      "name_en": "Ywarthit",
+      "name_mm": "ရွာသစ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003002701",
+      "name_en": "Hlaingbwe",
+      "name_mm": "လှိုင်းဘွဲ့",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003001701",
+      "name_en": "Hpa-An",
+      "name_mm": "ဘားအံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003003701",
+      "name_en": "Hpapun",
+      "name_mm": "ဖာပွန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003006701",
+      "name_en": "Kawkareik",
+      "name_mm": "ကော့ကရိတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003007701",
+      "name_en": "Kyainseikgyi",
+      "name_mm": "ကြာအင်းဆိပ်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003005701",
+      "name_en": "Myawaddy",
+      "name_mm": "မြဝတီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003004701",
+      "name_en": "Thandaunggyi",
+      "name_mm": "သံတောင်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003004704",
+      "name_en": "Baw Ga Li",
+      "name_mm": "ဘောဂလိ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003007702",
+      "name_en": "Hpayarthonesu",
+      "name_mm": "ဘုရားသုံးဆူ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003003702",
+      "name_en": "Kamarmaung",
+      "name_mm": "ကမမောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003007703",
+      "name_en": "Kyaikdon",
+      "name_mm": "ကျိုက်ဒုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003006702",
+      "name_en": "Kyondoe",
+      "name_mm": "ကျုံဒိုး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003004703",
+      "name_en": "Leik Tho",
+      "name_mm": "လိပ်သို",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003002702",
+      "name_en": "Paingkyon",
+      "name_mm": "ပိုင်ကျုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003002703",
+      "name_en": "Shan Ywar Thit",
+      "name_mm": "ရှမ်းရွာသစ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003005702",
+      "name_en": "Su Ka Li",
+      "name_mm": "စုကလိ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003004702",
+      "name_en": "Thandaung",
+      "name_mm": "သံတောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR003",
+      "pcode": "MMR003005703",
+      "name_en": "Waw Lay Myaing (Waw Lay)",
+      "name_mm": "Waw Lay Myaing (Waw Lay)",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004001701",
+      "name_en": "Falam",
+      "name_mm": "ဖလမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004002701",
+      "name_en": "Hakha",
+      "name_mm": "ဟားခါး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004008701",
+      "name_en": "Kanpetlet",
+      "name_mm": "ကန်ပက်လက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004007701",
+      "name_en": "Matupi",
+      "name_mm": "မတူပီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004006701",
+      "name_en": "Mindat",
+      "name_mm": "မင်းတပ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004009701",
+      "name_en": "Paletwa",
+      "name_mm": "ပလက်ဝ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004004701",
+      "name_en": "Tedim",
+      "name_mm": "တီးတိန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004003701",
+      "name_en": "Thantlang",
+      "name_mm": "ထန်တလန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004005701",
+      "name_en": "Tonzang",
+      "name_mm": "တွန်းဇန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004005702",
+      "name_en": "Cikha",
+      "name_mm": "ကျီခါး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004003702",
+      "name_en": "Hnaring",
+      "name_mm": "နှာဟရိန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004004702",
+      "name_en": "Khaikam",
+      "name_mm": "ခိုင်ကမ်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004008702",
+      "name_en": "Kyin Dway",
+      "name_mm": "ကျင်ဒွေး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004007703",
+      "name_en": "Lalengpi",
+      "name_mm": "လိုင်လင်းပီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004006702",
+      "name_en": "M'kuiimnu",
+      "name_mm": "မကွီအိမ်နူး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004007702",
+      "name_en": "Rezua",
+      "name_mm": "ရေဇွာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004001702",
+      "name_en": "Rihkhawdar",
+      "name_mm": "ရိခေါ်ဒါရ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004009702",
+      "name_en": "Samee",
+      "name_mm": "ဆမီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004002702",
+      "name_en": "Surkhua",
+      "name_mm": "ဆူရ်ခွား",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR004",
+      "pcode": "MMR004001703",
+      "name_en": "Webula",
+      "name_mm": "ဝေဘူလ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005014701",
+      "name_en": "Ayadaw",
+      "name_mm": "အရာတော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005023701",
+      "name_en": "Banmauk",
+      "name_mm": "ဗန်းမောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005013701",
+      "name_en": "Budalin",
+      "name_mm": "ဘုတလင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005015701",
+      "name_en": "Chaung-U",
+      "name_mm": "ချောင်းဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005033701",
+      "name_en": "Hkamti",
+      "name_mm": "ခန္တီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005034701",
+      "name_en": "Homalin",
+      "name_mm": "ဟုမ္မလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005021701",
+      "name_en": "Indaw",
+      "name_mm": "အင်းတော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005027701",
+      "name_en": "Kale",
+      "name_mm": "ကလေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005028701",
+      "name_en": "Kalewa",
+      "name_mm": "ကလေးဝ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005007701",
+      "name_en": "Kanbalu",
+      "name_mm": "ကန့်ဘလူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005017701",
+      "name_en": "Kani",
+      "name_mm": "ကနီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005020701",
+      "name_en": "Katha",
+      "name_mm": "ကသာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005024701",
+      "name_en": "Kawlin",
+      "name_mm": "ကောလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005005701",
+      "name_en": "Khin-U",
+      "name_mm": "ခင်ဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005008701",
+      "name_en": "Kyunhla",
+      "name_mm": "ကျွန်းလှ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005031701",
+      "name_en": "Mawlaik",
+      "name_mm": "မော်လိုက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005029701",
+      "name_en": "Mingin",
+      "name_mm": "မင်းကင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005012701",
+      "name_en": "Monywa",
+      "name_mm": "မုံရွာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005003701",
+      "name_en": "Myaung",
+      "name_mm": "မြောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005002701",
+      "name_en": "Myinmu",
+      "name_mm": "မြင်းမူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005019701",
+      "name_en": "Pale",
+      "name_mm": "ပုလဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005032701",
+      "name_en": "Paungbyin",
+      "name_mm": "ဖောင်းပြင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005026701",
+      "name_en": "Pinlebu",
+      "name_mm": "ပင်လည်ဘူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005001701",
+      "name_en": "Sagaing",
+      "name_mm": "စစ်ကိုင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005018701",
+      "name_en": "Salingyi",
+      "name_mm": "ဆားလင်းကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005004701",
+      "name_en": "Shwebo",
+      "name_mm": "ရွှေဘို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005010701",
+      "name_en": "Tabayin",
+      "name_mm": "ဒီပဲယင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005030701",
+      "name_en": "Tamu",
+      "name_mm": "တမူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005011701",
+      "name_en": "Taze",
+      "name_mm": "တန့်ဆည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005022701",
+      "name_en": "Tigyaing",
+      "name_mm": "ထီးချိုင့်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005006701",
+      "name_en": "Wetlet",
+      "name_mm": "ဝက်လက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005025701",
+      "name_en": "Wuntho",
+      "name_mm": "ဝန်းသို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005009701",
+      "name_en": "Ye-U",
+      "name_mm": "ရေဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005016701",
+      "name_en": "Yinmarbin",
+      "name_mm": "ယင်းမာပင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005030703",
+      "name_en": "Khampat",
+      "name_mm": "ခါမ်းပါတ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005004702",
+      "name_en": "Kyauk Myaung",
+      "name_mm": "Kyauk Myaung",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005021702",
+      "name_en": "Maw Lu",
+      "name_mm": "မော်လူး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005030702",
+      "name_en": "Myothit",
+      "name_mm": "မြို့သစ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005010702",
+      "name_en": "Saing Pyin",
+      "name_mm": "စိုင်ပြင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005001702",
+      "name_en": "Sar Taung",
+      "name_mm": "ဆားတောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005034702",
+      "name_en": "Shwe Pyi Aye",
+      "name_mm": "ရွှေပြည်အေး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR005",
+      "pcode": "MMR005007702",
+      "name_en": "Zee Kone",
+      "name_mm": "ဇီးကုန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006010701",
+      "name_en": "Bokpyin",
+      "name_mm": "ဘုတ်ပြင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006001701",
+      "name_en": "Dawei",
+      "name_mm": "ထားဝယ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006009701",
+      "name_en": "Kawthoung",
+      "name_mm": "ကော့သောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006006701",
+      "name_en": "Kyunsu",
+      "name_mm": "ကျွန်းစု",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006002701",
+      "name_en": "Launglon",
+      "name_mm": "လောင်းလုံး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006005701",
+      "name_en": "Myeik",
+      "name_mm": "မြိတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006007701",
+      "name_en": "Palaw",
+      "name_mm": "ပုလော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006008701",
+      "name_en": "Tanintharyi",
+      "name_mm": "တနင်္သာရီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006003701",
+      "name_en": "Thayetchaung",
+      "name_mm": "သရက်ချောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006004701",
+      "name_en": "Yebyu",
+      "name_mm": "ရေဖြူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006004702",
+      "name_en": "Kaleinaung",
+      "name_mm": "ကလိန်အောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006010703",
+      "name_en": "Karathuri",
+      "name_mm": "ကရသူရိ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006009702",
+      "name_en": "Khamaukgyi",
+      "name_mm": "ခမောက်ကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006008702",
+      "name_en": "Maw Taung",
+      "name_mm": "မောတောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006001702",
+      "name_en": "Myitta",
+      "name_mm": "မေတ္တာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006007703",
+      "name_en": "Pala",
+      "name_mm": "ပလ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006007702",
+      "name_en": "Palauk",
+      "name_mm": "ပလောက်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR006",
+      "pcode": "MMR006010702",
+      "name_en": "Pyigyimandaing",
+      "name_mm": "ပြည်ကြီးမဏ္ဍိုင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007001701",
+      "name_en": "Bago",
+      "name_mm": "ပဲခူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007007701",
+      "name_en": "Daik-U",
+      "name_mm": "ဒိုက်ဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008014701",
+      "name_en": "Gyobingauk",
+      "name_mm": "ကြို့ပင်ကောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007003701",
+      "name_en": "Kawa",
+      "name_mm": "ကဝ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007011701",
+      "name_en": "Kyaukkyi",
+      "name_mm": "ကျောက်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007006701",
+      "name_en": "Kyauktaga",
+      "name_mm": "ကျောက်တံခါး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008008701",
+      "name_en": "Letpadan",
+      "name_mm": "လက်ပံတန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008009701",
+      "name_en": "Minhla",
+      "name_mm": "မင်းလှ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008013701",
+      "name_en": "Monyo",
+      "name_mm": "မိုးညို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008012701",
+      "name_en": "Nattalin",
+      "name_mm": "နတ်တလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007005701",
+      "name_en": "Nyaunglebin",
+      "name_mm": "ညောင်လေးပင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008010701",
+      "name_en": "Okpho",
+      "name_mm": "အုတ်ဖို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007013701",
+      "name_en": "Oktwin",
+      "name_mm": "အုတ်တွင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008003701",
+      "name_en": "Padaung",
+      "name_mm": "ပန်းတောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008002701",
+      "name_en": "Paukkhaung",
+      "name_mm": "ပေါက်ခေါင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008004701",
+      "name_en": "Paungde",
+      "name_mm": "ပေါင်းတည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007012701",
+      "name_en": "Phyu",
+      "name_mm": "ဖြူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008001701",
+      "name_en": "Pyay",
+      "name_mm": "ပြည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008006701",
+      "name_en": "Shwedaung",
+      "name_mm": "ရွှေတောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007008701",
+      "name_en": "Shwegyin",
+      "name_mm": "ရွှေကျင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007009701",
+      "name_en": "Taungoo",
+      "name_mm": "တောင်ငူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007002701",
+      "name_en": "Thanatpin",
+      "name_mm": "သနပ်ပင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008007701",
+      "name_en": "Thayarwady",
+      "name_mm": "သာယာဝတီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008005701",
+      "name_en": "Thegon",
+      "name_mm": "သဲကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007004701",
+      "name_en": "Waw",
+      "name_mm": "ဝေါ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007010701",
+      "name_en": "Yedashe",
+      "name_mm": "ရေတာရှည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008011701",
+      "name_en": "Zigon",
+      "name_mm": "ဇီးကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007006703",
+      "name_en": "Hpa Do",
+      "name_mm": "ဖဒို",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007001702",
+      "name_en": "Hpayargyi",
+      "name_mm": "ဘုရားကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007010702",
+      "name_en": "Hswar",
+      "name_mm": "ဆွာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008005703",
+      "name_en": "Inn Ma",
+      "name_mm": "အင်းမ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007001703",
+      "name_en": "Inntakaw",
+      "name_mm": "အင်းတကော်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007012702",
+      "name_en": "Kanyutkwin",
+      "name_mm": "ကညွတ်ကွင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007009702",
+      "name_en": "Kaytumati",
+      "name_mm": "ကေတုမတီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007013702",
+      "name_en": "Kywe Pwe",
+      "name_mm": "ကျွဲပွဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007005702",
+      "name_en": "Madauk",
+      "name_mm": "မဒေါက်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007010704",
+      "name_en": "Myo Hla",
+      "name_mm": "မြို့လှ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008003702",
+      "name_en": "Oakshitpin",
+      "name_mm": "ဥရှစ်ပင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008010702",
+      "name_en": "Oe Thei Kone",
+      "name_mm": "အိုးသည်ကုန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008001702",
+      "name_en": "Paungdale",
+      "name_mm": "ပေါင်းတလည်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007005704",
+      "name_en": "Peinzalok",
+      "name_mm": "ပိန်းဇလုပ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007006702",
+      "name_en": "Penwegon",
+      "name_mm": "ပဲနွယ်ကုန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008005702",
+      "name_en": "Puteekone",
+      "name_mm": "ပုတီးကုန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007005703",
+      "name_en": "Pyuntasa",
+      "name_mm": "ပြွန်တန်ဆာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008005704",
+      "name_en": "Sin Mee Swea",
+      "name_mm": "ဆင်မြီးဆွဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008009702",
+      "name_en": "Sit Kwin",
+      "name_mm": "စစ်ကွင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008012702",
+      "name_en": "Tar Pun",
+      "name_mm": "တာပွန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007003702",
+      "name_en": "Thetkala",
+      "name_mm": "သက္ကလ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR008007702",
+      "name_en": "Thonse",
+      "name_mm": "သုံးဆယ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007010703",
+      "name_en": "Yae Ni",
+      "name_mm": "ရေနီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR007",
+      "pcode": "MMR007012703",
+      "name_en": "Zayyawadi",
+      "name_mm": "ဇေယျ၀တီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009016701",
+      "name_en": "Aunglan",
+      "name_mm": "အောင်လံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009003701",
+      "name_en": "Chauk",
+      "name_mm": "ချောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009023701",
+      "name_en": "Gangaw",
+      "name_mm": "ဂန့်ဂေါ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009015701",
+      "name_en": "Kamma",
+      "name_mm": "ကံမ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009001701",
+      "name_en": "Magway",
+      "name_mm": "မကွေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009007701",
+      "name_en": "Minbu",
+      "name_mm": "မင်းဘူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009014701",
+      "name_en": "Mindon",
+      "name_mm": "မင်းတုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009013701",
+      "name_en": "Minhla",
+      "name_mm": "မင်းလှ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009020701",
+      "name_en": "Myaing",
+      "name_mm": "မြိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009005701",
+      "name_en": "Myothit",
+      "name_mm": "မြို့သစ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009006701",
+      "name_en": "Natmauk",
+      "name_mm": "နတ်မောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009009701",
+      "name_en": "Ngape",
+      "name_mm": "ငဖဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009018701",
+      "name_en": "Pakokku",
+      "name_mm": "ပခုက္ကူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009021701",
+      "name_en": "Pauk",
+      "name_mm": "ပေါက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009008701",
+      "name_en": "Pwintbyu",
+      "name_mm": "ပွင့်ဖြူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009010701",
+      "name_en": "Salin",
+      "name_mm": "စလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009025701",
+      "name_en": "Saw",
+      "name_mm": "ဆော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009022701",
+      "name_en": "Seikphyu",
+      "name_mm": "ဆိပ်ဖြူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009011701",
+      "name_en": "Sidoktaya",
+      "name_mm": "စေတုတ္ထရာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009017701",
+      "name_en": "Sinbaungwe",
+      "name_mm": "ဆင်ပေါင်ဝဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009004701",
+      "name_en": "Taungdwingyi",
+      "name_mm": "တောင်တွင်းကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009012701",
+      "name_en": "Thayet",
+      "name_mm": "သရက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009024701",
+      "name_en": "Tilin",
+      "name_mm": "ထီးလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009002701",
+      "name_en": "Yenangyaung",
+      "name_mm": "ရေနံချောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009019701",
+      "name_en": "Yesagyo",
+      "name_mm": "ရေစကြို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009018702",
+      "name_en": "Kamma (PKU)",
+      "name_mm": "ကမ္မ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009025702",
+      "name_en": "Kyaukhtu",
+      "name_mm": "ကျောက်ထု",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009023702",
+      "name_en": "Kyaw",
+      "name_mm": "ကျော",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009018703",
+      "name_en": "Myit Chay",
+      "name_mm": "မြစ်ခြေ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009003702",
+      "name_en": "Sa Lay",
+      "name_mm": "စလေ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009007702",
+      "name_en": "Saku",
+      "name_mm": "စကု",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR009",
+      "pcode": "MMR009010702",
+      "name_en": "Sinphyukyun",
+      "name_mm": "ဆင်ဖြူကျွန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010006701",
+      "name_en": "Amarapura",
+      "name_mm": "အမရပူရ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010001701",
+      "name_en": "Aungmyaythazan",
+      "name_mm": "အောင်မြေသာဇံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010002701",
+      "name_en": "Chanayethazan",
+      "name_mm": "ချမ်းအေးသာဇံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010004701",
+      "name_en": "Chanmyathazi",
+      "name_mm": "ချမ်းမြသာစည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010020701",
+      "name_en": "Kyaukpadaung",
+      "name_mm": "ကျောက်ပန်းတောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010013701",
+      "name_en": "Kyaukse",
+      "name_mm": "ကျောက်ဆည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010009701",
+      "name_en": "Madaya",
+      "name_mm": "မတ္တရာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010003701",
+      "name_en": "Mahaaungmyay",
+      "name_mm": "မဟာအောင်မြေ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010029701",
+      "name_en": "Mahlaing",
+      "name_mm": "မလှိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010028701",
+      "name_en": "Meiktila",
+      "name_mm": "မိတ္ထီလာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010011701",
+      "name_en": "Mogoke",
+      "name_mm": "မိုးကုတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010017701",
+      "name_en": "Myingyan",
+      "name_mm": "မြင်းခြံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010015701",
+      "name_en": "Myittha",
+      "name_mm": "မြစ်သား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010019701",
+      "name_en": "Natogyi",
+      "name_mm": "နွားထိုးကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010021701",
+      "name_en": "Ngazun",
+      "name_mm": "ငါန်းဇွန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010022701",
+      "name_en": "Nyaung-U",
+      "name_mm": "ညောင်ဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010007701",
+      "name_en": "Patheingyi",
+      "name_mm": "ပုသိမ်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010024701",
+      "name_en": "Pyawbwe",
+      "name_mm": "ပျော်ဘွယ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010005701",
+      "name_en": "Pyigyitagon",
+      "name_mm": "ပြည်ကြီးတံခွန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010008701",
+      "name_en": "Pyinoolwin",
+      "name_mm": "ပြင်ဦးလွင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010010701",
+      "name_en": "Singu",
+      "name_mm": "စဉ့်ကူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010014701",
+      "name_en": "Sintgaing",
+      "name_mm": "စဉ့်ကိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010016701",
+      "name_en": "Tada-U",
+      "name_mm": "တံတားဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010018701",
+      "name_en": "Taungtha",
+      "name_mm": "တောင်သာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010012701",
+      "name_en": "Thabeikkyin",
+      "name_mm": "သပိတ်ကျင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010030701",
+      "name_en": "Thazi",
+      "name_mm": "သာစည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010031701",
+      "name_en": "Wundwin",
+      "name_mm": "ဝမ်းတွင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010023701",
+      "name_en": "Yamethin",
+      "name_mm": "ရမည်းသင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010022702",
+      "name_en": "Bagan",
+      "name_mm": "ပုဂံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010015702",
+      "name_en": "Ku Me",
+      "name_mm": "ကူမဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010006702",
+      "name_en": "Myitnge",
+      "name_mm": "မြစ်ငယ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010022703",
+      "name_en": "Ngathayauk",
+      "name_mm": "ငါ့သရောက်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010017702",
+      "name_en": "Si Mee Khon",
+      "name_mm": "ဆီမီးခုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR010",
+      "pcode": "MMR010012702",
+      "name_en": "Takaung",
+      "name_mm": "တကောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011010701",
+      "name_en": "Bilin",
+      "name_mm": "ဘီးလင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011003701",
+      "name_en": "Chaungzon",
+      "name_mm": "ချောင်းဆုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011002701",
+      "name_en": "Kyaikmaraw",
+      "name_mm": "ကျိုက်မရော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011009701",
+      "name_en": "Kyaikto",
+      "name_mm": "ကျိုက်ထို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011001701",
+      "name_en": "Mawlamyine",
+      "name_mm": "မော်လမြိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011005701",
+      "name_en": "Mudon",
+      "name_mm": "မုဒုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011008701",
+      "name_en": "Paung",
+      "name_mm": "ပေါင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011004701",
+      "name_en": "Thanbyuzayat",
+      "name_mm": "သံဖြူဇရပ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011007701",
+      "name_en": "Thaton",
+      "name_mm": "သထုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011006701",
+      "name_en": "Ye",
+      "name_mm": "ရေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011005702",
+      "name_en": "Kamarwet",
+      "name_mm": "ကမာ၀က်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011006703",
+      "name_en": "Khawzar",
+      "name_mm": "ခေါဇာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011004702",
+      "name_en": "Kyaikkhami",
+      "name_mm": "ကျိုက္ခမီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011006702",
+      "name_en": "Lamaing",
+      "name_mm": "လမိုင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011009702",
+      "name_en": "Thein Za Yat",
+      "name_mm": "သိမ်ဇရပ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011007702",
+      "name_en": "Thuwunnawady",
+      "name_mm": "သုဝဏ္ဏဝတီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR011",
+      "pcode": "MMR011008702",
+      "name_en": "Zinkyaik",
+      "name_mm": "ဇင်းကျိုက်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012014701",
+      "name_en": "Ann",
+      "name_mm": "အမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012010701",
+      "name_en": "Buthidaung",
+      "name_mm": "ဘူးသီးတောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012017701",
+      "name_en": "Gwa",
+      "name_mm": "ဂွ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012011701",
+      "name_en": "Kyaukpyu",
+      "name_mm": "ကျောက်ဖြူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012004701",
+      "name_en": "Kyauktaw",
+      "name_mm": "ကျောက်တော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012009701",
+      "name_en": "Maungdaw",
+      "name_mm": "မောင်တော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012005701",
+      "name_en": "Minbya",
+      "name_mm": "မင်းပြား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012003701",
+      "name_en": "Mrauk-U",
+      "name_mm": "မြောက်ဦး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012012701",
+      "name_en": "Munaung",
+      "name_mm": "မာန်အောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012006701",
+      "name_en": "Myebon",
+      "name_mm": "မြေပုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012007701",
+      "name_en": "Pauktaw",
+      "name_mm": "ပေါက်တော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012002701",
+      "name_en": "Ponnagyun",
+      "name_mm": "ပုဏ္ဏားကျွန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012013701",
+      "name_en": "Ramree",
+      "name_mm": "ရမ်းဗြဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012008701",
+      "name_en": "Rathedaung",
+      "name_mm": "ရသေ့တောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012001701",
+      "name_en": "Sittwe",
+      "name_mm": "စစ်တွေ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012015701",
+      "name_en": "Thandwe",
+      "name_mm": "သံတွဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012016701",
+      "name_en": "Toungup",
+      "name_mm": "တောင်ကုတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012006702",
+      "name_en": "Kanhtauntkyi",
+      "name_mm": "ကမ်းထောင့်ကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012009703",
+      "name_en": "Kha Maung Seik",
+      "name_mm": "ခမောင်းဆိပ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012017702",
+      "name_en": "Kyeintali",
+      "name_mm": "ကျိန္တလီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012013702",
+      "name_en": "Lay Taung",
+      "name_mm": "လေးတောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012016702",
+      "name_en": "Ma-Ei",
+      "name_mm": "မအီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012009704",
+      "name_en": "Myin Hlut",
+      "name_mm": "မြင်းလွှတ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012015702",
+      "name_en": "Ngapali",
+      "name_mm": "ငပလီ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012011702",
+      "name_en": "Sa Ne",
+      "name_mm": "စနဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012016703",
+      "name_en": "Tan Hlwe Ywar Ma",
+      "name_mm": "တန်းလွဲရွာမ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012014702",
+      "name_en": "Tat Taung",
+      "name_mm": "တပ်တောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR012",
+      "pcode": "MMR012009702",
+      "name_en": "Taungpyoletwea",
+      "name_mm": "တောင်ပြိုလက်ဝဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013037701",
+      "name_en": "Ahlone",
+      "name_mm": "အလုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013044701",
+      "name_en": "Bahan",
+      "name_mm": "ဗဟန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013017701",
+      "name_en": "Botahtaung",
+      "name_mm": "ဗိုလ်တထောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013032701",
+      "name_en": "Cocokyun",
+      "name_mm": "ကိုကိုးကျွန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013043701",
+      "name_en": "Dagon",
+      "name_mm": "ဒဂုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013020701",
+      "name_en": "Dagon Myothit (East)",
+      "name_mm": "ဒဂုံမြို့သစ် (အရှေ့ပိုင်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013019701",
+      "name_en": "Dagon Myothit (North)",
+      "name_mm": "ဒဂုံမြို့သစ်(မြောက်ပိုင်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013021701",
+      "name_en": "Dagon Myothit (Seikkan)",
+      "name_mm": "ဒဂုံမြို့သစ် (ဆိပ်ကမ်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013018701",
+      "name_en": "Dagon Myothit (South)",
+      "name_mm": "ဒဂုံမြို့သစ်(တောင်ပိုင်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013030701",
+      "name_en": "Dala",
+      "name_mm": "ဒလ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013014701",
+      "name_en": "Dawbon",
+      "name_mm": "ဒေါပုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013040701",
+      "name_en": "Hlaing",
+      "name_mm": "လှိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013046701",
+      "name_en": "Hlaingtharya (East)",
+      "name_mm": "လှိုင်သာယာ (အရှေ့ပိုင်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013047701",
+      "name_en": "Hlaingtharya (West)",
+      "name_mm": "လှိုင်သာယာ (အနောက်ပိုင်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013004701",
+      "name_en": "Hlegu",
+      "name_mm": "လှည်းကူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013003701",
+      "name_en": "Hmawbi",
+      "name_mm": "မှော်ဘီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013006701",
+      "name_en": "Htantabin",
+      "name_mm": "ထန်းတပင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013001701",
+      "name_en": "Insein",
+      "name_mm": "အင်းစိန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013041701",
+      "name_en": "Kamayut",
+      "name_mm": "ကမာရွတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013028701",
+      "name_en": "Kawhmu",
+      "name_mm": "ကော့မှူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013026701",
+      "name_en": "Kayan",
+      "name_mm": "ခရမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013029701",
+      "name_en": "Kungyangon",
+      "name_mm": "ကွမ်းခြံကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013033701",
+      "name_en": "Kyauktada",
+      "name_mm": "ကျောက်တံတား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013024701",
+      "name_en": "Kyauktan",
+      "name_mm": "ကျောက်တန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013038701",
+      "name_en": "Kyeemyindaing",
+      "name_mm": "ကြည့်မြင်တိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013035701",
+      "name_en": "Lanmadaw",
+      "name_mm": "လမ်းမတော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013036701",
+      "name_en": "Latha",
+      "name_mm": "လသာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013042701",
+      "name_en": "Mayangone",
+      "name_mm": "မရမ်းကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013002701",
+      "name_en": "Mingaladon",
+      "name_mm": "မင်္ဂလာဒုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013022701",
+      "name_en": "Mingalartaungnyunt",
+      "name_mm": "မင်္ဂလာတောင်ညွန့်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013012701",
+      "name_en": "North Okkalapa",
+      "name_mm": "မြောက်ဥက္ကလာပ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013034701",
+      "name_en": "Pabedan",
+      "name_mm": "ပန်းဘဲတန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013016701",
+      "name_en": "Pazundaung",
+      "name_mm": "ပုဇွန်တောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013039701",
+      "name_en": "Sanchaung",
+      "name_mm": "စမ်းချောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013031701",
+      "name_en": "Seikgyikanaungto",
+      "name_mm": "ဆိပ်ကြီး/ခနောင်တို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013007701",
+      "name_en": "Shwepyithar",
+      "name_mm": "ရွှေပြည်သာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013011701",
+      "name_en": "South Okkalapa",
+      "name_mm": "တောင်ဥက္ကလာပ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013005701",
+      "name_en": "Taikkyi",
+      "name_mm": "တိုက်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013015701",
+      "name_en": "Tamwe",
+      "name_mm": "တာမွေ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013013701",
+      "name_en": "Thaketa",
+      "name_mm": "သာကေတ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013023701",
+      "name_en": "Thanlyin",
+      "name_mm": "သန်လျင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013009701",
+      "name_en": "Thingangyun",
+      "name_mm": "သင်္ဃန်းကျွန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013025701",
+      "name_en": "Thongwa",
+      "name_mm": "သုံးခွ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013027701",
+      "name_en": "Twantay",
+      "name_mm": "တွံတေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013010701",
+      "name_en": "Yankin",
+      "name_mm": "ရန်ကင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013005703",
+      "name_en": "Ahpyauk",
+      "name_mm": "အဖျောက်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013002702",
+      "name_en": "Htaukkyant",
+      "name_mm": "ထောက်ကြန့်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013005702",
+      "name_en": "Okekan",
+      "name_mm": "ဥက္ကံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR013",
+      "pcode": "MMR013024702",
+      "name_en": "Tadar",
+      "name_mm": "တံတား",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015021701",
+      "name_en": "Hopang",
+      "name_mm": "ဟိုပန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014003701",
+      "name_en": "Hopong",
+      "name_mm": "ဟိုပုံး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015002701",
+      "name_en": "Hseni",
+      "name_mm": "သိန္နီ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014004701",
+      "name_en": "Hsihseng",
+      "name_mm": "ဆီဆိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015014701",
+      "name_en": "Hsipaw",
+      "name_mm": "သီပေါ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014005701",
+      "name_en": "Kalaw",
+      "name_mm": "ကလော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016001701",
+      "name_en": "Kengtung",
+      "name_mm": "ကျိုင်းတုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015023701",
+      "name_en": "Konkyan",
+      "name_mm": "ကုန်းကြမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014014701",
+      "name_en": "Kunhing",
+      "name_mm": "ကွန်ဟိန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015020701",
+      "name_en": "Kunlong",
+      "name_mm": "ကွမ်းလုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015011701",
+      "name_en": "Kutkai",
+      "name_mm": "ကွတ်ခိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015012701",
+      "name_en": "Kyaukme",
+      "name_mm": "ကျောက်မဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014015701",
+      "name_en": "Kyethi",
+      "name_mm": "ကျေးသီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014012701",
+      "name_en": "Laihka",
+      "name_mm": "လဲချား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014018701",
+      "name_en": "Langkho",
+      "name_mm": "လင်းခေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015001701",
+      "name_en": "Lashio",
+      "name_mm": "လားရှိုး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015022701",
+      "name_en": "Laukkaing",
+      "name_mm": "လောက်ကိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014008701",
+      "name_en": "Lawksawk",
+      "name_mm": "ရပ်စောက်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014011701",
+      "name_en": "Loilen",
+      "name_mm": "လွိုင်လင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015018701",
+      "name_en": "Mabein",
+      "name_mm": "မဘိမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015019701",
+      "name_en": "Manton",
+      "name_mm": "မန်တုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015024701",
+      "name_en": "Matman",
+      "name_mm": "မက်မန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014020701",
+      "name_en": "Mawkmai",
+      "name_mm": "မောက်မယ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016010701",
+      "name_en": "Monghpyak",
+      "name_mm": "မိုင်းဖြတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016006701",
+      "name_en": "Monghsat",
+      "name_mm": "မိုင်းဆတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014017701",
+      "name_en": "Monghsu",
+      "name_mm": "မိုင်းရှူး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014016701",
+      "name_en": "Mongkaing",
+      "name_mm": "မိုင်းကိုင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016002701",
+      "name_en": "Mongkhet",
+      "name_mm": "မိုင်းခတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016005701",
+      "name_en": "Mongla",
+      "name_mm": "မိုင်းလား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015017701",
+      "name_en": "Mongmit",
+      "name_mm": "မိုးမိတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014019701",
+      "name_en": "Mongnai",
+      "name_mm": "မိုးနဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014021701",
+      "name_en": "Mongpan",
+      "name_mm": "မိုင်းပန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016007701",
+      "name_en": "Mongping",
+      "name_mm": "မိုင်းပျဉ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016008701",
+      "name_en": "Mongton",
+      "name_mm": "မိုင်းတုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015003701",
+      "name_en": "Mongyai",
+      "name_mm": "မိုင်းရယ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016003701",
+      "name_en": "Mongyang",
+      "name_mm": "မိုင်းယန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016011701",
+      "name_en": "Mongyawng",
+      "name_mm": "မိုင်းယောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015009701",
+      "name_en": "Muse",
+      "name_mm": "မူဆယ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015301701",
+      "name_en": "Nam Tit",
+      "name_mm": "နမ့်တစ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015010701",
+      "name_en": "Namhkan",
+      "name_mm": "နမ့်ခမ်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015016701",
+      "name_en": "Namhsan",
+      "name_mm": "နမ့်ဆန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015015701",
+      "name_en": "Namtu",
+      "name_mm": "နမ္မတူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014013701",
+      "name_en": "Nansang",
+      "name_mm": "နမ့်စန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015013701",
+      "name_en": "Nawnghkio",
+      "name_mm": "နောင်ချို",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014002701",
+      "name_en": "Nyaungshwe",
+      "name_mm": "ညောင်ရွှေ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015005701",
+      "name_en": "Pangsang (Panghkam)",
+      "name_mm": "ပန်ဆန်း (ပန်ခမ်း)",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014010701",
+      "name_en": "Pekon",
+      "name_mm": "ဖယ်ခုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014006701",
+      "name_en": "Pindaya",
+      "name_mm": "ပင်းတယ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014009701",
+      "name_en": "Pinlaung",
+      "name_mm": "ပင်လောင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016009701",
+      "name_en": "Tachileik",
+      "name_mm": "တာချီလိတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015004701",
+      "name_en": "Tangyan",
+      "name_mm": "တန့်ယန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014001701",
+      "name_en": "Taunggyi",
+      "name_mm": "တောင်ကြီး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014007701",
+      "name_en": "Ywangan",
+      "name_mm": "ရွာငံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014005702",
+      "name_en": "Aungpan",
+      "name_mm": "အောင်ပန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014001702",
+      "name_en": "Ayetharyar",
+      "name_mm": "အေးသာယာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015022702",
+      "name_en": "Chinshwehaw",
+      "name_mm": "ချင်းရွှေဟော်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014005703",
+      "name_en": "He Hoe",
+      "name_mm": "ဟဲဟိုး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016008703",
+      "name_en": "Hmone Hta",
+      "name_mm": "မုံးထ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014018702",
+      "name_en": "Homein",
+      "name_mm": "ဟိုမိန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014008702",
+      "name_en": "Intaw",
+      "name_mm": "အင်တော",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014014702",
+      "name_en": "Kar Li",
+      "name_mm": "ကာလိ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016009702",
+      "name_en": "Kenglat",
+      "name_mm": "ကျိုင်းလပ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014019702",
+      "name_en": "Kengtawng",
+      "name_mm": "ကျိုင်းတောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014013702",
+      "name_en": "Kho Lam",
+      "name_mm": "ခိုလမ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014001703",
+      "name_en": "Kyauktalonegyi",
+      "name_mm": "ကျောက်တလုံးကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015005702",
+      "name_en": "Man Kan",
+      "name_mm": "မန်ကန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015009703",
+      "name_en": "Manhlyoe (Manhero)",
+      "name_mm": "(မန်ဟျိုး) မန်ဟီးရိုး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015023702",
+      "name_en": "Maw Hteik",
+      "name_mm": "Maw Hteik",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015009702",
+      "name_en": "Monekoe",
+      "name_mm": "မုန်းကိုး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016006702",
+      "name_en": "Mongkhoke",
+      "name_mm": "မိုင်းခုတ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015012703",
+      "name_en": "Monglon",
+      "name_mm": "မိုင်းလုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014015702",
+      "name_en": "Mongnawng",
+      "name_mm": "မိုင်းနောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015012702",
+      "name_en": "Mongngawt",
+      "name_mm": "မိုင်းငေါ့",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014017702",
+      "name_en": "Mongsan (Hmonesan)",
+      "name_mm": "မိုင်းစံ (မုန်းဆန်း)",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016011702",
+      "name_en": "Mongyu",
+      "name_mm": "မိုင်းယု",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014002702",
+      "name_en": "Nang Pang",
+      "name_mm": "နန်းပန်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014009702",
+      "name_en": "Naungtayar",
+      "name_mm": "နောင်တရား",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015021703",
+      "name_en": "Pan Lon",
+      "name_mm": "ပန်လုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015009704",
+      "name_en": "Pang Hseng (Kyu Koke)",
+      "name_mm": "ပန်ဆိုင်း (ကြူကုတ်)",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014009703",
+      "name_en": "Pawng Lawng",
+      "name_mm": "ပေါင်းလောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014011702",
+      "name_en": "Pinlon",
+      "name_mm": "ပင်လုံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016008702",
+      "name_en": "Ponparkyin",
+      "name_mm": "ပုံပါကျင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR014001704",
+      "name_en": "Shwenyaung",
+      "name_mm": "ရွှေညောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016009703",
+      "name_en": "Tarlay",
+      "name_mm": "တာလေ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR015011702",
+      "name_en": "Tarmoenye",
+      "name_mm": "တာမိုးညဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR014",
+      "pcode": "MMR016007702",
+      "name_en": "Tontar",
+      "name_mm": "တုံတာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017024701",
+      "name_en": "Bogale",
+      "name_mm": "ဘိုကလေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017022701",
+      "name_en": "Danubyu",
+      "name_mm": "ဓနုဖြူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017026701",
+      "name_en": "Dedaye",
+      "name_mm": "ဒေးဒရဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017015701",
+      "name_en": "Einme",
+      "name_mm": "အိမ်မဲ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017008701",
+      "name_en": "Hinthada",
+      "name_mm": "ဟင်္သာတ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017013701",
+      "name_en": "Ingapu",
+      "name_mm": "အင်္ဂပူ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017002701",
+      "name_en": "Kangyidaunt",
+      "name_mm": "ကန်ကြီးထောင့်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017025701",
+      "name_en": "Kyaiklat",
+      "name_mm": "ကျိုက်လတ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017012701",
+      "name_en": "Kyangin",
+      "name_mm": "ကြံခင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017007701",
+      "name_en": "Kyaunggon",
+      "name_mm": "ကျောင်းကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017005701",
+      "name_en": "Kyonpyaw",
+      "name_mm": "ကျုံပျော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017016701",
+      "name_en": "Labutta",
+      "name_mm": "လပွတ္တာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017010701",
+      "name_en": "Lemyethna",
+      "name_mm": "လေးမျက်နှာ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017019701",
+      "name_en": "Maubin",
+      "name_mm": "မအူပင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017018701",
+      "name_en": "Mawlamyinegyun",
+      "name_mm": "မော်လမြိုင်ကျွန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017011701",
+      "name_en": "Myanaung",
+      "name_mm": "မြန်အောင်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017014701",
+      "name_en": "Myaungmya",
+      "name_mm": "မြောင်းမြ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017004701",
+      "name_en": "Ngapudaw",
+      "name_mm": "ငပုတော",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017021701",
+      "name_en": "Nyaungdon",
+      "name_mm": "ညောင်တုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017020701",
+      "name_en": "Pantanaw",
+      "name_mm": "ပန်းတနော်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017001701",
+      "name_en": "Pathein",
+      "name_mm": "ပုသိမ်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017023701",
+      "name_en": "Pyapon",
+      "name_mm": "ဖျာပုံ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017003701",
+      "name_en": "Thabaung",
+      "name_mm": "သာပေါင်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017017701",
+      "name_en": "Wakema",
+      "name_mm": "ဝါးခယ်မ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017006701",
+      "name_en": "Yegyi",
+      "name_mm": "ရေကြည်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017009701",
+      "name_en": "Zalun",
+      "name_mm": "ဇလွန်",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017023702",
+      "name_en": "Ahmar",
+      "name_mm": "အမာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017005702",
+      "name_en": "Ahtaung",
+      "name_mm": "အထောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017006703",
+      "name_en": "Ahthoke",
+      "name_mm": "အသုတ်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017012702",
+      "name_en": "Batye",
+      "name_mm": "ဘက်ရဲ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017001704",
+      "name_en": "Chaung Thar",
+      "name_mm": "ချောင်းသာ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017008703",
+      "name_en": "Du Yar",
+      "name_mm": "ဒူးယား",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017004703",
+      "name_en": "Hainggyikyun",
+      "name_mm": "ဟိုင်းကြီးကျွန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017013702",
+      "name_en": "Htoogyi",
+      "name_mm": "ထူးကြီး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017011703",
+      "name_en": "In Pin",
+      "name_mm": "အင်ပင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017011702",
+      "name_en": "Kanaung",
+      "name_mm": "ကနောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017017702",
+      "name_en": "Kyonmangae",
+      "name_mm": "ကျုံမငေး",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017016703",
+      "name_en": "Labutta (3) Mile",
+      "name_mm": "လပွတ္တာ (၃) မိုင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017013703",
+      "name_en": "Me Za Li Kone",
+      "name_mm": "မဲဇလီကုန်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017006702",
+      "name_en": "Ngathaingchaung",
+      "name_mm": "ငသိုင်းချောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017004702",
+      "name_en": "Ngayokekaung",
+      "name_mm": "ငရုတ်ကောင်း",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017001703",
+      "name_en": "Ngwesaung",
+      "name_mm": "ငွေဆောင်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017016702",
+      "name_en": "Pyinsalu",
+      "name_mm": "ပြင်စလူ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017001702",
+      "name_en": "Shwethaungyan",
+      "name_mm": "ရွှေသောင်ယံ",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR017",
+      "pcode": "MMR017008702",
+      "name_en": "Ta Loke Htaw",
+      "name_mm": "တလုတ္ထော်",
+      "is_subtown": true
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018004701",
+      "name_en": "Det Khi Na Thi Ri",
+      "name_mm": "ဒက္ခိဏသီရိ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018007701",
+      "name_en": "Lewe",
+      "name_mm": "လယ်ဝေး",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018008701",
+      "name_en": "Oke Ta Ra Thi Ri",
+      "name_mm": "ဥတ္တရသီရိ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018005701",
+      "name_en": "Poke Ba Thi Ri",
+      "name_mm": "ပုဗ္ဗသီရိ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018006701",
+      "name_en": "Pyinmana",
+      "name_mm": "ပျဉ်းမနား",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018003701",
+      "name_en": "Tatkon",
+      "name_mm": "တပ်ကုန်း",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018002701",
+      "name_en": "Za Bu Thi Ri",
+      "name_mm": "ဇမ္ဗူသီရိ",
+      "is_subtown": false
+    },
+    {
+      "state_pcode": "MMR018",
+      "pcode": "MMR018001701",
+      "name_en": "Zay Yar Thi Ri",
+      "name_mm": "ဇေယျာသီရိ",
+      "is_subtown": false
+    }
+  ]
+}

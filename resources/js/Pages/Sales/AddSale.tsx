@@ -11,6 +11,7 @@ import { twMerge } from 'tailwind-merge';
 import { SaleItemInput } from '@/types/sales';
 import { Product } from '@/types/inventory';
 import SmartAddressPaste from '@/components/SmartAddressPaste';
+import { calculateCartPromotions, calculateLineTotal, productHasPromotions } from '@/lib/pricing';
 
 interface Courier {
     id: number;
@@ -94,28 +95,50 @@ export default function AddSale({ products = [], couriers = [] }: { products: Pr
 
         if (!variant || !parentProduct) return;
 
-        setData('cart', [
-            ...data.cart,
-            {
-                product_variant_id: variant.id,
-                quantity: 1,
-                unit_price_snapshot: variant.retail_price || parentProduct.retail_price || 0,
-                discount_type: 'none',
-                discount_value: '',
-                discount_reason: ''
-            }
-        ]);
+        const nextCart = calculateCartPromotions(
+            [
+                ...data.cart,
+                {
+                    product_variant_id: variant.id,
+                    quantity: 1,
+                    unit_price_snapshot: variant.retail_price || parentProduct.retail_price || 0,
+                    discount_type: 'none',
+                    discount_value: '',
+                    discount_reason: '',
+                },
+            ],
+            products
+        );
+
+        setData('cart', nextCart);
         setSelectedProduct('');
     };
 
     const handleUpdateItem = (index: number, field: keyof SaleItemInput, value: any) => {
         const newCart = [...data.cart];
-        newCart[index] = { ...newCart[index], [field]: value };
-        setData('cart', newCart);
+        const isManualDiscountEdit = field === 'discount_type' || field === 'discount_value' || field === 'discount_reason';
+        newCart[index] = {
+            ...newCart[index],
+            [field]: value,
+            ...(isManualDiscountEdit ? { is_manual_discount: true } : {}),
+        };
+        setData('cart', field === 'quantity' ? calculateCartPromotions(newCart, products) : newCart);
+    };
+
+    const handleResetAutoPromo = (index: number) => {
+        const newCart = [...data.cart];
+        newCart[index] = {
+            ...newCart[index],
+            is_manual_discount: false,
+            discount_type: 'none',
+            discount_value: '',
+            discount_reason: '',
+        };
+        setData('cart', calculateCartPromotions(newCart, products));
     };
 
     const handleRemoveItem = (index: number) => {
-        setData('cart', data.cart.filter((_, i) => i !== index));
+        setData('cart', calculateCartPromotions(data.cart.filter((_, i) => i !== index), products));
     };
 
     const calculateUniformRetailPrice = (variant: any, requestedQty: number, parentProduct: any) => {
@@ -188,15 +211,9 @@ export default function AddSale({ products = [], couriers = [] }: { products: Pr
             const discountVal = Number(item.discount_value) || 0;
             const basePrice = variant ? calculateUniformRetailPrice(variant, qty, parentProduct).average : (item.unit_price_snapshot || 0);
 
-            let effectivePrice = basePrice;
-            if (item.discount_type === 'fixed') {
-                effectivePrice = Math.max(0, effectivePrice - discountVal);
-            } else if (item.discount_type === 'percent') {
-                effectivePrice = Math.max(0, effectivePrice * (1 - discountVal / 100));
-            }
-            return sum + (effectivePrice * qty);
+            return sum + calculateLineTotal(basePrice, qty, item.discount_type, discountVal);
         }, 0);
-    }, [data.cart]);
+    }, [data.cart, products]);
 
     const orderDiscountAmount = useMemo(() => {
         const val = Number(data.discount_value) || 0;
@@ -449,7 +466,23 @@ export default function AddSale({ products = [], couriers = [] }: { products: Pr
 
                                         <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
                                             <div className="flex justify-between items-center mb-3">
-                                                <span className="text-[10px] font-bold text-zinc-400 uppercase">Item Discount</span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] font-bold text-zinc-400 uppercase">Item Discount</span>
+                                                    {!item.is_manual_discount && hasDiscount && item.discount_reason && (
+                                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+                                                            Auto
+                                                        </span>
+                                                    )}
+                                                    {item.is_manual_discount && productHasPromotions(parentProduct) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleResetAutoPromo(index)}
+                                                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
+                                                        >
+                                                            Auto Promo
+                                                        </button>
+                                                    )}
+                                                </div>
                                                 <div className="flex bg-zinc-200 dark:bg-zinc-800 rounded-lg p-1">
                                                     <button type="button" onClick={() => handleUpdateItem(index, 'discount_type', item.discount_type === 'fixed' ? 'none' : 'fixed')} className={twMerge("px-4 py-1 rounded text-[10px] font-bold", item.discount_type === 'fixed' ? "bg-white dark:bg-zinc-700 text-black dark:text-white shadow-sm" : "text-zinc-500")}>$</button>
                                                     <button type="button" onClick={() => handleUpdateItem(index, 'discount_type', item.discount_type === 'percent' ? 'none' : 'percent')} className={twMerge("px-4 py-1 rounded text-[10px] font-bold", item.discount_type === 'percent' ? "bg-white dark:bg-zinc-700 text-black dark:text-white shadow-sm" : "text-zinc-500")}>%</button>
@@ -469,7 +502,7 @@ export default function AddSale({ products = [], couriers = [] }: { products: Pr
                                                     <div className="col-span-2">
                                                         <Input
                                                             placeholder="Reason (Optional)"
-                                                            value={item.discount_reason}
+                                                            value={item.discount_reason || ''}
                                                             onChange={(e) => handleUpdateItem(index, 'discount_reason', e.target.value)}
                                                         />
                                                     </div>

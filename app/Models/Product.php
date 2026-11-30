@@ -18,6 +18,9 @@ class Product extends Model implements HasMedia
     protected $casts = [
         'variant_options' => 'array',
         'is_active' => 'boolean',
+        'is_published' => 'boolean',
+        'promo_price' => 'float',
+        'bundle_tiers' => 'array',
     ];
 
     protected $appends = ['image_url'];
@@ -48,6 +51,12 @@ class Product extends Model implements HasMedia
                 $query->where('is_active', true);
             } elseif ($status === 'archived') {
                 $query->where('is_active', false);
+            }
+        })->when($filters['storefront'] ?? null, function ($query, $storefront) {
+            if ($storefront === 'published') {
+                $query->where('is_published', true);
+            } elseif ($storefront === 'unpublished') {
+                $query->where('is_published', false);
             }
         })->when($filters['filter'] ?? null, function ($query, $filter) {
             if ($filter === 'low_stock') {

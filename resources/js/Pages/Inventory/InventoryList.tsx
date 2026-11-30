@@ -24,12 +24,13 @@ interface InventoryFilters {
     filter: string;
     category_id?: string;
     status?: string;
+    storefront?: string;
 }
 
 export default function InventoryList({ 
     products, 
     categories = [],
-    filters = { search: '', type: '', filter: '', category_id: '', status: 'active' } 
+    filters = { search: '', type: '', filter: '', category_id: '', status: 'active', storefront: '' } 
 }: { 
     products: PaginatedData<Product>, 
     categories?: CategoryItem[],
@@ -40,6 +41,7 @@ export default function InventoryList({
     const [activeFilter, setActiveFilter] = useState(filters.filter || '');
     const [activeCategory, setActiveCategory] = useState(filters.category_id || '');
     const [activeStatus, setActiveStatus] = useState(filters.status || 'active');
+    const [activeStorefront, setActiveStorefront] = useState(filters.storefront || '');
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
@@ -47,6 +49,7 @@ export default function InventoryList({
         filters.type ||
         filters.filter ||
         filters.category_id ||
+        filters.storefront ||
         (filters.status && filters.status !== 'active')
     );
 
@@ -54,7 +57,7 @@ export default function InventoryList({
         const timer = setTimeout(() => {
             // Only trigger if local search differs from current URL search
             if (searchQuery !== (filters.search || '')) {
-                handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory);
+                handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory, activeStorefront);
             }
         }, 300);
         return () => clearTimeout(timer);
@@ -62,13 +65,14 @@ export default function InventoryList({
 
     useRevalidateOnBack(['products']);
 
-    const handleFilterChange = (search: string, type: string, filter: string, status: string, categoryId: string = activeCategory) => {
+    const handleFilterChange = (search: string, type: string, filter: string, status: string, categoryId: string = activeCategory, storefront: string = activeStorefront) => {
         router.get('/inventory', {
             search: search || undefined,
             type: type || undefined,
             filter: filter || undefined,
             category_id: categoryId || undefined,
             status: status || undefined,
+            storefront: storefront || undefined,
             page: 1
         }, { preserveState: true, replace: true });
     };
@@ -76,16 +80,16 @@ export default function InventoryList({
     const handleCategoryClick = (catId: string) => {
         const nextCategory = activeCategory === catId ? '' : catId;
         setActiveCategory(nextCategory);
-        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, nextCategory);
+        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, nextCategory, activeStorefront);
     };
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory);
+        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory, activeStorefront);
     };
 
     const applyFilters = () => {
-        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory);
+        handleFilterChange(searchQuery, activeType, activeFilter, activeStatus, activeCategory, activeStorefront);
         setIsFilterOpen(false);
     };
 
@@ -94,7 +98,8 @@ export default function InventoryList({
         setActiveFilter('');
         setActiveCategory('');
         setActiveStatus('active');
-        handleFilterChange(searchQuery, '', '', 'active', '');
+        setActiveStorefront('');
+        handleFilterChange(searchQuery, '', '', 'active', '', '');
         setIsFilterOpen(false);
     };
 
@@ -268,6 +273,32 @@ export default function InventoryList({
                                         })}
                                     </div>
                                 </div>
+
+                                {/* Storefront Visibility Filter */}
+                                <div className="flex flex-col gap-2">
+                                    <span className="text-xs font-bold uppercase text-zinc-400 dark:text-zinc-500 tracking-wider">Storefront</span>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {[
+                                            { key: '', label: 'All' },
+                                            { key: 'published', label: 'Shown' },
+                                            { key: 'unpublished', label: 'Hidden' }
+                                        ].map(item => {
+                                            const active = activeStorefront === item.key;
+                                            return (
+                                                <button
+                                                    key={item.key}
+                                                    onClick={() => {
+                                                        const nextStorefront = activeStorefront === item.key ? '' : item.key;
+                                                        setActiveStorefront(nextStorefront);
+                                                    }}
+                                                    className={`px-4 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all select-none whitespace-nowrap ${active ? 'bg-black text-white dark:bg-white dark:text-black' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-400'}`}
+                                                >
+                                                    {item.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
                             </div>
                             <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
                                 <Button variant="outline" onClick={clearFilters} className="font-bold uppercase tracking-widest text-[10px]">Clear</Button>
@@ -381,6 +412,15 @@ export default function InventoryList({
                                                 <span className="truncate">{item.name}</span>
                                                 {item.is_active === false && (
                                                     <span className="text-[9px] bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-0.5 rounded uppercase tracking-widest font-black border border-red-200 dark:border-red-900/50 no-underline shrink-0">Archived</span>
+                                                )}
+                                                {item.is_published === false && (
+                                                    <span className="text-[9px] bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded uppercase tracking-widest font-black border border-zinc-300 dark:border-zinc-700 no-underline shrink-0">Hidden on Store</span>
+                                                )}
+                                                {Number(item.promo_price) > 0 && (
+                                                    <span className="text-[9px] bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 px-2 py-0.5 rounded uppercase tracking-widest font-black no-underline shrink-0">Promo</span>
+                                                )}
+                                                {Array.isArray(item.bundle_tiers) && item.bundle_tiers.length > 0 && (
+                                                    <span className="text-[9px] bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded uppercase tracking-widest font-black no-underline shrink-0">Bundle</span>
                                                 )}
                                             </p>
                                             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">

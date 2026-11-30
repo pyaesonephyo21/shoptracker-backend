@@ -6,9 +6,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StockAdjustmentRequest;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\StockAdjustment;
 use App\Services\StockAdjustmentService;
 use Exception;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,11 +44,28 @@ class StockAdjustmentController extends Controller
 
     public function create(Product $product): Response
     {
-        $product->load(['variants' => function ($q) {
-            $q->withTrashed()->with(['batches' => function ($bq) {
-                $bq->with('reference')->latest('created_at')->limit(20);
+        $product->load(['variants' => function ($q): void {
+            $q->withTrashed()->with(['batches' => function ($bq): void {
+                $bq->latest('created_at')->limit(20);
             }]);
         }]);
+
+        $validReferenceBatches = $product->variants
+            ->flatMap->batches
+            ->filter(static function (ProductBatch $batch): bool {
+                if (empty($batch->reference_type)) {
+                    return false;
+                }
+
+                $morphClass = Relation::getMorphedModel($batch->reference_type) ?? $batch->reference_type;
+
+                return class_exists($morphClass);
+            })
+            ->values();
+
+        if ($validReferenceBatches->isNotEmpty()) {
+            EloquentCollection::make($validReferenceBatches->all())->load('reference');
+        }
 
         return Inertia::render('Inventory/StockAdjustment', [
             'product' => $product,
@@ -56,8 +76,7 @@ class StockAdjustmentController extends Controller
     {
         $validated = $request->validated();
 
-        $finalQuantity = $validated['action_type'] === 'remove' ? -$validated['quantity'] : $validated['quantity'];
-        $batchPricingMode = $validated['batch_pricing_mode'] ?? 'default';
+        $batchPricingMode = $validated['batch_pricing_mode'] ?? 'new';
         $selectedBatchId = isset($validated['selected_batch_id']) && $validated['selected_batch_id'] !== ''
             ? (int) $validated['selected_batch_id']
             : null;
@@ -70,9 +89,9 @@ class StockAdjustmentController extends Controller
         $updateVariantPrice = (bool) ($validated['update_variant_retail_price'] ?? false);
 
         try {
-            $service->adjustStock(
-                (int) $validated['product_variant_id'],
-                (int) $finalQuantity,
+            $service->adjustMultipleStock(
+                $validated['items'],
+                (string) $validated['action_type'],
                 (string) $validated['reason'],
                 $validated['note'] ?? null,
                 $batchPricingMode,
@@ -84,7 +103,7 @@ class StockAdjustmentController extends Controller
 
             return redirect("/inventory/{$product->id}")->with('success', 'Stock adjusted successfully.');
         } catch (Exception $e) {
-            return back()->withErrors(['quantity' => $e->getMessage()]);
+            return back()->withErrors(['items' => $e->getMessage()]);
         }
     }
 }

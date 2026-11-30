@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\InventoryLog;
 use App\Models\ProductBatch;
@@ -9,9 +10,11 @@ use App\Models\ProductVariant;
 use App\Models\PurchaseOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\Shop;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SalesOrderService
 {
@@ -20,7 +23,7 @@ class SalesOrderService
     {
         return DB::transaction(function () use ($data, $items) {
             $hasCourier = ! empty($data['courier_id']);
-            $shopId = Auth::check() ? (Auth::user()?->shop_id ?? $data['shop_id'] ?? null) : ($data['shop_id'] ?? null);
+            $shopId = $data['shop_id'] ?? (Auth::guard('web')->check() ? Auth::guard('web')->user()?->shop_id : null);
 
             $nextOrderNumber = (SalesOrder::withoutGlobalScopes()
                 ->where('shop_id', $shopId)
@@ -29,6 +32,7 @@ class SalesOrderService
 
             $order = SalesOrder::create([
                 'shop_id' => $shopId,
+                'customer_id' => $data['customer_id'] ?? null,
                 'order_number' => $nextOrderNumber,
                 'customer_name' => (string) ($data['customer_name'] ?? 'Guest'),
                 'customer_phone' => (string) ($data['customer_phone'] ?? ''),
@@ -644,72 +648,117 @@ class SalesOrderService
     public function cancelOrder($id, $reason = 'Manual Cancellation', $cancellationFee = 0, $cancellationFeeReason = null, $refundAmount = null, $paymentMethod = null)
     {
         return DB::transaction(function () use ($id, $reason, $cancellationFee, $cancellationFeeReason, $refundAmount, $paymentMethod) {
-            $order = SalesOrder::with('items')->findOrFail($id);
-            if ($order->status === 'cancelled') {
-                throw new Exception('Order is already cancelled.');
-            }
+            $order = SalesOrder::with('items')->lockForUpdate()->findOrFail($id);
 
-            /** @var SalesOrderItem $item */
-            foreach ($order->items as $item) {
-                $variant = ProductVariant::withTrashed()->lockForUpdate()->find($item->product_variant_id);
-                if ($variant) {
-                    $variant->increment('stock_quantity', $item->quantity);
-                    $this->createLog($order, $variant, $item->quantity, 'sale_cancelled_return');
-                }
-                $this->restoreBatches($item);
-            }
-
-            $refundToIssue = $refundAmount ?? $order->paid_amount;
-            $retained = $order->paid_amount - $refundToIssue;
-
-            if ($refundToIssue > 0) {
-                $order->payments()->create([
-                    'amount' => -$refundToIssue,
-                    'payment_method' => $paymentMethod ?? 'cash',
-                ]);
-                app(CashFlowService::class)->recordOutflow(
-                    $order->shop_id,
-                    $refundToIssue,
-                    'refund',
-                    'Refund for Cancelled Order #'.$order->id,
-                    SalesOrder::class,
-                    $order->id
-                );
-            }
-            if ($retained > 0) {
-                $order->retained_revenue += $retained;
-                $order->save();
-            }
-
-            $order->status = 'cancelled';
-            $order->cancel_reason = $reason;
-            $order->net_revenue = 0;
-            $order->customer_grand_total = 0;
-            $order->paid_amount = 0;
-            $order->logAction('cancelled', ['reason' => $reason]);
-            $order->save();
-
-            if ($cancellationFee > 0) {
-                $expense = Expense::create([
-                    'title' => 'Cancel Fee (Order #'.$order->id.'): '.($cancellationFeeReason ?? 'No reason provided'),
-                    'amount' => $cancellationFee,
-                    'incurred_at' => now(),
-                    'category' => 'Cancellation Fee',
-                    'note' => 'Fee incurred during order cancellation.',
-                ]);
-
-                app(CashFlowService::class)->recordOutflow(
-                    $expense->shop_id,
-                    $expense->amount,
-                    'expense',
-                    $expense->title,
-                    Expense::class,
-                    $expense->id
-                );
-            }
-
-            return $order;
+            return $this->performCancelOrder(
+                $order,
+                (string) $reason,
+                (float) $cancellationFee,
+                $cancellationFeeReason,
+                $refundAmount !== null ? (float) $refundAmount : null,
+                $paymentMethod
+            );
         });
+    }
+
+    public function cancelCustomerOrder(Shop $shop, Customer $customer, int $orderId, string $reason = 'Cancelled by customer'): SalesOrder
+    {
+        return DB::transaction(function () use ($shop, $customer, $orderId, $reason): SalesOrder {
+            $order = SalesOrder::withoutGlobalScope('shop')
+                ->where('shop_id', $shop->id)
+                ->where('customer_id', $customer->id)
+                ->lockForUpdate()
+                ->with('items')
+                ->findOrFail($orderId);
+
+            if ($order->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'order' => 'Only pending orders can be cancelled.',
+                ]);
+            }
+
+            if ((float) $order->paid_amount > 0) {
+                throw ValidationException::withMessages([
+                    'order' => 'Orders with recorded payments cannot be self-cancelled. Please contact the shop.',
+                ]);
+            }
+
+            return $this->performCancelOrder($order, $reason, 0.0, null, 0.0, null);
+        });
+    }
+
+    private function performCancelOrder(
+        SalesOrder $order,
+        string $reason,
+        float $cancellationFee = 0.0,
+        ?string $cancellationFeeReason = null,
+        ?float $refundAmount = null,
+        ?string $paymentMethod = null
+    ): SalesOrder {
+        if ($order->status === 'cancelled') {
+            throw new Exception('Order is already cancelled.');
+        }
+
+        /** @var SalesOrderItem $item */
+        foreach ($order->items as $item) {
+            $variant = ProductVariant::withTrashed()->lockForUpdate()->find($item->product_variant_id);
+            if ($variant) {
+                $variant->increment('stock_quantity', $item->quantity);
+                $this->createLog($order, $variant, $item->quantity, 'sale_cancelled_return');
+            }
+            $this->restoreBatches($item);
+        }
+
+        $refundToIssue = $refundAmount ?? $order->paid_amount;
+        $retained = $order->paid_amount - $refundToIssue;
+
+        if ($refundToIssue > 0) {
+            $order->payments()->create([
+                'amount' => -$refundToIssue,
+                'payment_method' => $paymentMethod ?? 'cash',
+            ]);
+            app(CashFlowService::class)->recordOutflow(
+                $order->shop_id,
+                $refundToIssue,
+                'refund',
+                'Refund for Cancelled Order #'.$order->id,
+                SalesOrder::class,
+                $order->id
+            );
+        }
+        if ($retained > 0) {
+            $order->retained_revenue += $retained;
+            $order->save();
+        }
+
+        $order->status = 'cancelled';
+        $order->cancel_reason = $reason;
+        $order->net_revenue = 0;
+        $order->customer_grand_total = 0;
+        $order->paid_amount = 0;
+        $order->logAction('cancelled', ['reason' => $reason]);
+        $order->save();
+
+        if ($cancellationFee > 0) {
+            $expense = Expense::create([
+                'title' => 'Cancel Fee (Order #'.$order->id.'): '.($cancellationFeeReason ?? 'No reason provided'),
+                'amount' => $cancellationFee,
+                'incurred_at' => now(),
+                'category' => 'Cancellation Fee',
+                'note' => 'Fee incurred during order cancellation.',
+            ]);
+
+            app(CashFlowService::class)->recordOutflow(
+                $expense->shop_id,
+                $expense->amount,
+                'expense',
+                $expense->title,
+                Expense::class,
+                $expense->id
+            );
+        }
+
+        return $order;
     }
 
     public function returnItem($orderId, $itemId, $quantity, $reason = 'Customer Return')
@@ -768,7 +817,9 @@ class SalesOrderService
 
     private function processAddItem(SalesOrder $order, $variantId, $qty, $priceOverride = null, $discountData = [])
     {
-        $variant = ProductVariant::with('product')->lockForUpdate()->find($variantId);
+        $variant = ProductVariant::with(['product' => fn ($q) => $q->withoutGlobalScope('shop')])
+            ->lockForUpdate()
+            ->find($variantId);
 
         if (! $variant || ($variant->stock_quantity + $variant->pending_stock) < $qty) {
             $productName = $variant->product ? $variant->product->name : 'Unknown';
@@ -782,6 +833,26 @@ class SalesOrderService
         $discountType = $discountData['discount_type'] ?? 'none';
         $discountValue = (float) ($discountData['discount_value'] ?? 0);
         $discountReason = $discountData['discount_reason'] ?? null;
+
+        $baseSellingPrice = (float) ($priceOverride !== null ? $priceOverride : $variant->effective_retail_price);
+        $fixedDiscountRemaining = null;
+
+        if ($discountType === 'fixed' && $discountValue > 0) {
+            if (isset($discountData['discount_amount']) && is_numeric($discountData['discount_amount'])) {
+                $fixedDiscountRemaining = round(
+                    min(max(0.0, (float) $discountData['discount_amount']), $baseSellingPrice * $qty),
+                    2
+                );
+            } else {
+                [, $fullDiscountAmount] = $this->computeItemDiscountAndLineTotal(
+                    $baseSellingPrice,
+                    $qty,
+                    $discountType,
+                    $discountValue
+                );
+                $fixedDiscountRemaining = round($fullDiscountAmount, 2);
+            }
+        }
 
         // FIFO Batch Deduction Logic
         $remainingQtyNeeded = $qty;
@@ -802,16 +873,14 @@ class SalesOrderService
 
             $sellingPrice = $priceOverride !== null ? $priceOverride : $variant->effective_retail_price;
 
-            $itemDiscountPerUnit = 0;
-            if ($discountType === 'fixed') {
-                $itemDiscountPerUnit = $discountValue;
-            } elseif ($discountType === 'percent') {
-                $itemDiscountPerUnit = $sellingPrice * ($discountValue / 100);
-            }
-            $itemDiscountPerUnit = min($itemDiscountPerUnit, $sellingPrice);
-
-            $lineTotal = ($sellingPrice - $itemDiscountPerUnit) * $takeQty;
-            $totalDiscountAmount = $itemDiscountPerUnit * $takeQty;
+            [$lineTotal, $totalDiscountAmount] = $this->resolveSliceDiscountAndLineTotal(
+                (float) $sellingPrice,
+                $takeQty,
+                $remainingQtyNeeded,
+                $discountType,
+                $discountValue,
+                $fixedDiscountRemaining
+            );
 
             $order->items()->create([
                 'product_variant_id' => $variant->id,
@@ -840,7 +909,8 @@ class SalesOrderService
             // Fetch all pending PO items for this product
             $pendingPoItems = PurchaseOrderItem::where('product_variant_id', $variant->id)
                 ->whereHas('purchaseOrder', function ($q) use ($order) {
-                    $q->where('shop_id', $order->shop_id)
+                    $q->withoutGlobalScope('shop')
+                        ->where('shop_id', $order->shop_id)
                         ->where('status', 'pending');
                 })
                 ->orderBy('created_at', 'asc')
@@ -877,16 +947,14 @@ class SalesOrderService
 
                 $sellingPrice = $priceOverride !== null ? $priceOverride : $fallbackRetail;
 
-                $itemDiscountPerUnit = 0;
-                if ($discountType === 'fixed') {
-                    $itemDiscountPerUnit = $discountValue;
-                } elseif ($discountType === 'percent') {
-                    $itemDiscountPerUnit = $sellingPrice * ($discountValue / 100);
-                }
-                $itemDiscountPerUnit = min($itemDiscountPerUnit, $sellingPrice);
-
-                $lineTotal = ($sellingPrice - $itemDiscountPerUnit) * $takeQty;
-                $totalDiscountAmount = $itemDiscountPerUnit * $takeQty;
+                [$lineTotal, $totalDiscountAmount] = $this->resolveSliceDiscountAndLineTotal(
+                    (float) $sellingPrice,
+                    $takeQty,
+                    $remainingQtyNeeded,
+                    $discountType,
+                    $discountValue,
+                    $fixedDiscountRemaining
+                );
 
                 $fallbackTotalCost = $takeQty * $fallbackCost;
 
@@ -914,16 +982,14 @@ class SalesOrderService
 
                 $sellingPrice = $priceOverride !== null ? $priceOverride : $fallbackRetail;
 
-                $itemDiscountPerUnit = 0;
-                if ($discountType === 'fixed') {
-                    $itemDiscountPerUnit = $discountValue;
-                } elseif ($discountType === 'percent') {
-                    $itemDiscountPerUnit = $sellingPrice * ($discountValue / 100);
-                }
-                $itemDiscountPerUnit = min($itemDiscountPerUnit, $sellingPrice);
-
-                $lineTotal = ($sellingPrice - $itemDiscountPerUnit) * $remainingQtyNeeded;
-                $totalDiscountAmount = $itemDiscountPerUnit * $remainingQtyNeeded;
+                [$lineTotal, $totalDiscountAmount] = $this->resolveSliceDiscountAndLineTotal(
+                    (float) $sellingPrice,
+                    $remainingQtyNeeded,
+                    $remainingQtyNeeded,
+                    $discountType,
+                    $discountValue,
+                    $fixedDiscountRemaining
+                );
                 $fallbackTotalCost = $remainingQtyNeeded * $fallbackCost;
 
                 $order->items()->create([
@@ -944,6 +1010,66 @@ class SalesOrderService
         $this->createLog($order, $variant, $qty, 'sale_sold');
 
         return $isPreorder;
+    }
+
+    /**
+     * Allocate a fixed total discount across split FIFO slices without rounding drift.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function resolveSliceDiscountAndLineTotal(
+        float $sellingPrice,
+        int $takeQty,
+        int $qtyRemainingBeforeSlice,
+        string $discountType,
+        float $discountValue,
+        ?float &$fixedDiscountRemaining
+    ): array {
+        if ($discountType === 'fixed' && $fixedDiscountRemaining !== null) {
+            $maxSliceDiscount = round($sellingPrice * $takeQty, 2);
+            if ($qtyRemainingBeforeSlice <= $takeQty) {
+                $sliceDiscount = round(min($fixedDiscountRemaining, $maxSliceDiscount), 2);
+            } else {
+                $proportional = round($fixedDiscountRemaining * ($takeQty / $qtyRemainingBeforeSlice), 2);
+                $sliceDiscount = min($fixedDiscountRemaining, $maxSliceDiscount, $proportional);
+            }
+
+            $fixedDiscountRemaining = max(0.0, round($fixedDiscountRemaining - $sliceDiscount, 2));
+            $lineTotal = round(max(0.0, ($sellingPrice * $takeQty) - $sliceDiscount), 2);
+
+            return [$lineTotal, $sliceDiscount];
+        }
+
+        return $this->computeItemDiscountAndLineTotal($sellingPrice, $takeQty, $discountType, $discountValue);
+    }
+
+    /**
+     * Snap fractional per-unit bundle discounts back to exact integers when within 0.05 MMK.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function computeItemDiscountAndLineTotal(float $sellingPrice, int $takeQty, string $discountType, float $discountValue): array
+    {
+        $itemDiscountPerUnit = 0.0;
+        if ($discountType === 'fixed') {
+            $itemDiscountPerUnit = $discountValue;
+        } elseif ($discountType === 'percent') {
+            $itemDiscountPerUnit = $sellingPrice * ($discountValue / 100);
+        }
+
+        $itemDiscountPerUnit = min($itemDiscountPerUnit, $sellingPrice);
+        $totalDiscountAmount = $itemDiscountPerUnit * $takeQty;
+
+        if ($discountType === 'fixed' && abs($totalDiscountAmount - round($totalDiscountAmount)) <= 0.05) {
+            $totalDiscountAmount = round($totalDiscountAmount);
+            $lineTotal = max(0.0, ($sellingPrice * $takeQty) - $totalDiscountAmount);
+
+            return [$lineTotal, $totalDiscountAmount];
+        }
+
+        $lineTotal = ($sellingPrice - $itemDiscountPerUnit) * $takeQty;
+
+        return [$lineTotal, $totalDiscountAmount];
     }
 
     private function calculateItemSubtotals(SalesOrder $order)
@@ -1079,7 +1205,7 @@ class SalesOrderService
                 continue;
             }
 
-            $batch = ProductBatch::find($b['batch_id']);
+            $batch = ProductBatch::withoutGlobalScope('shop')->find($b['batch_id']);
             if ($batch) {
                 $restoreAmount = min($b['taken'], $qtyToRestore);
                 $batch->increment('remaining_quantity', $restoreAmount);

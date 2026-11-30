@@ -6,25 +6,35 @@ import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Category } from '@/types/inventory';
 import VariantBuilder, { VariantOption, Variant } from '@/components/VariantBuilder';
+import ProductPromoFields, { BundleTierFormItem } from '@/components/ProductPromoFields';
 
 export default function AddProduct({ categories = [] }: { categories: Category[] }) {
-    const { data, setData, post, processing, errors, clearErrors } = useForm<{
+    const { data, setData, post, transform, processing, errors, clearErrors } = useForm<{
         name: string;
+        description: string;
         category_id: string;
         type: string;
+        is_published: boolean;
         base_cost: number | string;
         retail_price: number | string;
+        promo_price: number | string;
+        bundle_tiers: BundleTierFormItem[];
         variant_options: VariantOption[];
         variants: Variant[];
         image: File | null;
     }>({
         name: '',
+        description: '',
         category_id: '',
         type: 'local',
+        is_published: true,
         base_cost: '',
         retail_price: '',
+        promo_price: '',
+        bundle_tiers: [],
         variant_options: [],
         variants: [],
         image: null,
@@ -42,6 +52,13 @@ export default function AddProduct({ categories = [] }: { categories: Category[]
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        transform((currentData) => ({
+            ...currentData,
+            bundle_tiers: currentData.bundle_tiers.filter(
+                (t) => String(t.quantity).trim() !== '' || String(t.price).trim() !== ''
+            ),
+        }));
 
         post('/inventory', {
             replace: true,
@@ -96,6 +113,19 @@ export default function AddProduct({ categories = [] }: { categories: Category[]
                                     onChange={(e) => { setData('name', e.target.value); clearErrors('name'); }}
                                 />
                                 {errors.name && <span className="text-red-500 text-xs">{errors.name}</span>}
+                            </div>
+
+                            <div className="flex flex-col gap-2">
+                                <Label htmlFor="description">Description (Optional)</Label>
+                                <textarea
+                                    id="description"
+                                    rows={3}
+                                    placeholder="Product details, sizing, or material info for customers..."
+                                    value={data.description}
+                                    onChange={(e) => { setData('description', e.target.value); clearErrors('description'); }}
+                                    className="flex min-h-[80px] w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-300 resize-y"
+                                />
+                                {errors.description && <span className="text-red-500 text-xs">{errors.description}</span>}
                             </div>
 
                             <div className="flex flex-col gap-2">
@@ -164,6 +194,20 @@ export default function AddProduct({ categories = [] }: { categories: Category[]
                                 />
                                 {errors.image && <span className="text-red-500 text-xs">{errors.image}</span>}
                             </div>
+
+                            <label className="flex items-start gap-3 p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 cursor-pointer select-none">
+                                <Checkbox
+                                    checked={data.is_published}
+                                    onCheckedChange={(checked) => setData('is_published', !!checked)}
+                                    className="mt-0.5"
+                                />
+                                <div className="flex flex-col">
+                                    <span className="text-sm font-bold text-black dark:text-white">Show on Storefront</span>
+                                    <span className="text-xs text-zinc-500">
+                                        When enabled, customers can browse this product on your public storefront. Uncheck to keep it internal-only.
+                                    </span>
+                                </div>
+                            </label>
                         </div>
                     </section>
 
@@ -193,6 +237,15 @@ export default function AddProduct({ categories = [] }: { categories: Category[]
                                 {errors.retail_price && <span className="text-red-500 text-xs">{errors.retail_price}</span>}
                             </div>
                         </div>
+
+                        <ProductPromoFields
+                            promoPrice={data.promo_price}
+                            onPromoPriceChange={(val) => { setData('promo_price', val); clearErrors('promo_price'); }}
+                            promoPriceError={errors.promo_price}
+                            bundleTiers={data.bundle_tiers}
+                            onBundleTiersChange={(tiers) => setData('bundle_tiers', tiers)}
+                            errors={errors as Record<string, string>}
+                        />
                     </section>
 
                     <section>

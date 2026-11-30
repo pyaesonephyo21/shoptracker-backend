@@ -79,6 +79,7 @@ export interface SaleItemInput {
     discount_value: number | '';
     discount_reason?: string;
     unit_price_snapshot: number;
+    is_manual_discount?: boolean;
 }
 
 export interface CreateSaleRequest {

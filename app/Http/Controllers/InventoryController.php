@@ -65,8 +65,9 @@ class InventoryController extends Controller
             ->first();
 
         $pendingCost = PurchaseOrderItem::whereIn('product_variant_id', $product->variants->pluck('id'))
+            ->outstanding()
             ->whereHas('purchaseOrder', function ($q) {
-                $q->where('status', 'pending');
+                $q->whereIn('status', ['pending', 'partially_arrived']);
             })
             ->latest('created_at')
             ->value('unit_cost') ?? 0;

@@ -75,6 +75,7 @@ export default function PurchaseOrderList({ orders, filters = { search: '', stat
         if (s === "PENDING") return "border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 bg-transparent";
         if (s === "PARTIALLY_ARRIVED") return "border border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30";
         if (s === "ARRIVED") return "bg-black text-white dark:bg-white dark:text-black border border-black dark:border-white";
+        if (s === "CLOSED_WITH_SHORTAGE") return "border border-orange-500/50 text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/30";
         if (s === "CANCELLED") return "border border-zinc-300 dark:border-zinc-700 text-zinc-500 line-through decoration-zinc-400 bg-transparent";
         return "border border-zinc-200 dark:border-zinc-800 text-zinc-500 bg-transparent";
     };
@@ -171,6 +172,7 @@ export default function PurchaseOrderList({ orders, filters = { search: '', stat
                                             { key: 'pending', label: 'Pending' },
                                             { key: 'partially_arrived', label: 'Partially Arrived' },
                                             { key: 'arrived', label: 'Arrived' },
+                                            { key: 'closed_with_shortage', label: 'Closed with shortage' },
                                             { key: 'cancelled', label: 'Cancelled' }
                                         ].map(item => {
                                             const active = activeStatus === item.key;
@@ -232,32 +234,47 @@ export default function PurchaseOrderList({ orders, filters = { search: '', stat
                         />
                     ) : (
                         orders.data.map((item) => {
-                            const isArrived = item.status === "arrived";
-                            const isPaid = item.payment_status === "paid";
+                            const hasShortage = Number(item.shortage_credit) > 0 || Number(item.cancelled_units ?? 0) > 0;
+                            const refunded = Number(item.supplier_refunded_amount) || 0;
+                            const shortageCredit = Number(item.shortage_credit) || 0;
 
                             return (
                                 <Link
                                     key={item.id}
                                     href={`/inventory/purchase-orders/${item.id}`}
-                                    className="py-4 border-b border-zinc-100 dark:border-zinc-800/50 flex justify-between items-center transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/50 px-4 -mx-4 rounded-xl group"
+                                    className="py-4 border-b border-zinc-100 dark:border-zinc-800/50 flex justify-between items-start sm:items-center gap-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/50 px-4 -mx-4 rounded-xl group"
                                 >
-                                    <div>
-                                        <div className="flex items-center mb-1 gap-2">
-                                            <span className="font-bold text-black dark:text-white text-base mr-2">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center mb-1 gap-2">
+                                            <span className="font-bold text-black dark:text-white text-base">
                                                 {item.batch_name}
                                             </span>
-                                            <div className="flex gap-2">
-                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${getOrderStatusStyle(item.status)}`}>
-                                                    {item.status.replace(/_/g, ' ')}
-                                                </span>
-                                            </div>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${getOrderStatusStyle(item.status)}`}>
+                                                {item.status === 'closed_with_shortage' ? 'Completed · Shortage' : item.status.replace(/_/g, ' ')}
+                                            </span>
                                         </div>
-                                        <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                                        <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium block">
                                             {new Date(item.created_at).toLocaleDateString()} • {item.supplier_name || "Unknown Supplier"}
                                         </span>
+                                        {hasShortage && (
+                                            <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-400 mt-1 block">
+                                                Shortage: {shortageCredit.toLocaleString()} MMK
+                                                {Number(item.cancelled_units ?? 0) > 0 ? ` (${item.cancelled_units} pcs)` : ''}
+                                                {' · '}
+                                                {item.shortage_refund_closed_at
+                                                    ? (refunded === 0
+                                                        ? 'No refund (Closed)'
+                                                        : `Refunded ${refunded.toLocaleString()} MMK (Closed)`)
+                                                    : (refunded === 0
+                                                        ? 'No refund'
+                                                        : refunded < shortageCredit
+                                                            ? `Refunded ${refunded.toLocaleString()} MMK`
+                                                            : 'Refunded')}
+                                            </span>
+                                        )}
                                     </div>
 
-                                    <div className="flex flex-col items-end gap-1">
+                                    <div className="flex flex-col items-end gap-1 shrink-0">
                                         <span className="text-sm font-bold text-black dark:text-white">
                                             {Number(item.grand_total).toLocaleString()} MMK
                                         </span>

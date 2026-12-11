@@ -53,6 +53,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory/purchase-orders/{purchaseOrder}/edit', [PurchaseOrderController::class, 'edit'])->name('purchase-orders.edit');
     Route::put('/inventory/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])->name('purchase-orders.update');
     Route::post('/inventory/purchase-orders/{purchaseOrder}/arrive', [PurchaseOrderController::class, 'markAsArrived'])->name('purchase-orders.arrive');
+    Route::post('/inventory/purchase-orders/{purchaseOrder}/shortage', [PurchaseOrderController::class, 'resolveShortage'])->name('purchase-orders.shortage');
+    Route::post('/inventory/purchase-orders/{purchaseOrder}/shortage/close', [PurchaseOrderController::class, 'closeShortageRefund'])->name('purchase-orders.shortage.close');
+    Route::post('/inventory/purchase-orders/{purchaseOrder}/shortage/reopen', [PurchaseOrderController::class, 'reopenShortageRefund'])->name('purchase-orders.shortage.reopen');
     Route::post('/inventory/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
 
     // Product & Variant Details

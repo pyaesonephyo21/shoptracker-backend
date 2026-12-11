@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashTransaction;
+use App\Models\PurchaseOrder;
 use App\Services\CashFlowService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,7 +32,14 @@ class CashFlowController extends Controller
 
         $transactions = $query->orderBy('created_at', 'desc')
             ->paginate(20)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(function (CashTransaction $transaction): CashTransaction {
+                if ($transaction->type === 'refund' && $transaction->reference_type === PurchaseOrder::class && $transaction->reference_id !== null) {
+                    $transaction->purchase_order_url = route('purchase-orders.show', $transaction->reference_id);
+                }
+
+                return $transaction;
+            });
 
         return Inertia::render('Finance/CashFlow', [
             'transactions' => $transactions,

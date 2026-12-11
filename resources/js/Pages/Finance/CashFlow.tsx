@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, Link, useForm, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,7 @@ interface CashTransaction {
     type: string;
     description: string;
     created_at: string;
+    purchase_order_url?: string;
 }
 
 interface CashFlowProps {
@@ -96,6 +97,7 @@ export default function CashFlow({ transactions, totalBalance, filters }: CashFl
             case 'sale': return <Badge className="bg-green-100 text-green-800 hover:bg-green-100 border-0">Sale</Badge>;
             case 'expense': return <Badge className="bg-red-100 text-red-800 hover:bg-red-100 border-0">Expense</Badge>;
             case 'purchase': return <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 border-0">Purchase</Badge>;
+            case 'refund': return <Badge variant="outline">Refund</Badge>;
             case 'manual_in': return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 border-0">Manual In</Badge>;
             case 'manual_out': return <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 border-0">Manual Out</Badge>;
             default: return <Badge variant="outline">{type}</Badge>;
@@ -178,6 +180,7 @@ export default function CashFlow({ transactions, totalBalance, filters }: CashFl
                                             <SelectItem value="sale">Sales</SelectItem>
                                             <SelectItem value="expense">Expenses</SelectItem>
                                             <SelectItem value="purchase">Purchases</SelectItem>
+                                            <SelectItem value="refund">Refunds</SelectItem>
                                             <SelectItem value="manual_in">Manual In</SelectItem>
                                             <SelectItem value="manual_out">Manual Out</SelectItem>
                                         </SelectContent>
@@ -256,7 +259,11 @@ export default function CashFlow({ transactions, totalBalance, filters }: CashFl
     );
 }
 
-function TableRow({ txn, amount, getTypeBadge }: { txn: any, amount: number, getTypeBadge: any }) {
+function TableRow({ txn, amount, getTypeBadge }: {
+    txn: CashTransaction;
+    amount: number;
+    getTypeBadge: (type: string) => React.ReactNode;
+}) {
     return (
         <tr className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
             <td className="px-4 py-3 font-medium text-zinc-600 dark:text-zinc-400">
@@ -269,7 +276,9 @@ function TableRow({ txn, amount, getTypeBadge }: { txn: any, amount: number, get
                 {getTypeBadge(txn.type)}
             </td>
             <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100 truncate max-w-[300px]" title={txn.description || ''}>
-                {txn.description || '-'}
+                {txn.purchase_order_url
+                    ? <Link href={txn.purchase_order_url} className="underline">{txn.description || 'Purchase order'}</Link>
+                    : (txn.description || '-')}
             </td>
             <td className={`px-4 py-3 font-black text-right ${amount > 0 ? 'text-green-600' : 'text-red-600'}`}>
                 {amount > 0 ? '+' : ''}{amount.toLocaleString()}

@@ -34,13 +34,18 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
         $supplierName = $order->supplier ? $order->supplier->name : ($order->local_shop_name ?? 'Unknown');
 
         $itemsSummary = $order->items->map(function ($item) {
+            $quantity = "x{$item->quantity}";
+            if ($item->cancelled_quantity > 0) {
+                $quantity .= ", {$item->cancelled_quantity} undelivered";
+            }
+
             if ($item->productVariant && $item->productVariant->product) {
                 $attr = implode(' / ', array_values((array) $item->productVariant->attributes)) ?: 'Default';
 
-                return "{$item->productVariant->product->name} - {$attr} (x{$item->quantity})";
+                return "{$item->productVariant->product->name} - {$attr} ({$quantity})";
             }
 
-            return "Unknown Item (x{$item->quantity})";
+            return "Unknown Item ({$quantity})";
         })->join(', ');
 
         return [
@@ -61,6 +66,11 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
             strtoupper(str_replace('_', ' ', $order->status)),
             strtoupper(str_replace('_', ' ', $order->payment_status)),
             $order->paid_amount,
+            $order->items->sum('cancelled_quantity'),
+            $order->grand_total + $order->shortage_credit,
+            $order->shortage_credit,
+            $order->supplier_refunded_amount,
+            $order->paid_amount - $order->supplier_refunded_amount,
         ];
     }
 
@@ -84,6 +94,11 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
             'Status',
             'Payment Status',
             'Paid Amount (MMK)',
+            'Undelivered Units',
+            'Total Before Shortage (MMK)',
+            'Shortage Credit (MMK)',
+            'Supplier Refund Received (MMK)',
+            'Net Paid (MMK)',
         ];
     }
 
@@ -114,8 +129,12 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
             'K' => '#,##0.00', // Foreign
             'L' => '#,##0',    // MMK
             'M' => '#,##0',    // MMK
-            'N' => '#,##0',    // MMK
-            'Q' => '#,##0',    // MMK
+            'N' => '#,##0.00',
+            'Q' => '#,##0.00',
+            'S' => '#,##0.00',
+            'T' => '#,##0.00',
+            'U' => '#,##0.00',
+            'V' => '#,##0.00',
         ];
     }
 
@@ -140,10 +159,12 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
                         $color = 'FFFEF2F2'; // bg-red-50
                     } elseif ($status === 'pending') {
                         $color = 'FFFFFBEB'; // bg-amber-50
+                    } elseif ($status === 'closed_with_shortage') {
+                        $color = 'FFFFEDD5';
                     }
 
                     if ($color) {
-                        $sheet->getStyle('A'.$rowIndex.':Q'.$rowIndex)->applyFromArray([
+                        $sheet->getStyle('A'.$rowIndex.':V'.$rowIndex)->applyFromArray([
                             'fill' => [
                                 'fillType' => Fill::FILL_SOLID,
                                 'startColor' => ['argb' => $color],
@@ -154,7 +175,7 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
                 }
 
                 // Add Total Row via SQL Aggregation to avoid memory leak
-                $totals = (clone $this->query)->selectRaw('
+                $totals = (clone $this->query)->reorder()->selectRaw('
                     SUM(total_goods_cost) as sum_goods,
                     SUM(foreign_deli_fee) as sum_foreign_deli,
                     SUM(total_discount) as sum_discount,
@@ -163,15 +184,19 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
                     SUM(local_deli_fee) as sum_local_deli,
                     SUM(adjustment_amount) as sum_adjustment,
                     SUM(grand_total) as sum_grand,
-                    SUM(paid_amount) as sum_paid
+                    SUM(paid_amount) as sum_paid,
+                    SUM(shortage_credit) as sum_shortage_credit,
+                    SUM(supplier_refunded_amount) as sum_supplier_refunded
                 ')->first();
 
                 $totalItems = clone $this->query;
-                $totalItems = $totalItems->join('purchase_order_items', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
-                    ->sum('purchase_order_items.quantity');
+                $totalItems = $totalItems->reorder()
+                    ->join('purchase_order_items', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+                    ->selectRaw('SUM(purchase_order_items.quantity) as ordered, SUM(purchase_order_items.cancelled_quantity) as undelivered')
+                    ->first();
 
                 $sheet->setCellValue('A'.$rowIndex, 'Total');
-                $sheet->setCellValue('E'.$rowIndex, $totalItems);
+                $sheet->setCellValue('E'.$rowIndex, $totalItems->ordered ?? 0);
                 $sheet->setCellValue('G'.$rowIndex, $totals->sum_goods ?? 0);
                 $sheet->setCellValue('H'.$rowIndex, $totals->sum_foreign_deli ?? 0);
                 $sheet->setCellValue('I'.$rowIndex, $totals->sum_discount ?? 0);
@@ -181,8 +206,13 @@ class PurchaseOrderExport implements FromQuery, ShouldAutoSize, WithColumnFormat
                 $sheet->setCellValue('M'.$rowIndex, $totals->sum_adjustment ?? 0);
                 $sheet->setCellValue('N'.$rowIndex, $totals->sum_grand ?? 0);
                 $sheet->setCellValue('Q'.$rowIndex, $totals->sum_paid ?? 0);
+                $sheet->setCellValue('R'.$rowIndex, $totalItems->undelivered ?? 0);
+                $sheet->setCellValue('S'.$rowIndex, ($totals->sum_grand ?? 0) + ($totals->sum_shortage_credit ?? 0));
+                $sheet->setCellValue('T'.$rowIndex, $totals->sum_shortage_credit ?? 0);
+                $sheet->setCellValue('U'.$rowIndex, $totals->sum_supplier_refunded ?? 0);
+                $sheet->setCellValue('V'.$rowIndex, ($totals->sum_paid ?? 0) - ($totals->sum_supplier_refunded ?? 0));
 
-                $sheet->getStyle('A'.$rowIndex.':Q'.$rowIndex)->applyFromArray([
+                $sheet->getStyle('A'.$rowIndex.':V'.$rowIndex)->applyFromArray([
                     'font' => ['bold' => true, 'color' => ['argb' => 'FF374151']],
                     'fill' => [
                         'fillType' => Fill::FILL_SOLID,

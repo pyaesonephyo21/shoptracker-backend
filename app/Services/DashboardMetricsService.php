@@ -49,7 +49,7 @@ class DashboardMetricsService
 
         // Include PO fees as expenses
         $poExpenses = PurchaseOrder::whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', 'arrived')
+            ->whereIn('status', ['arrived', 'closed_with_shortage'])
             ->get()
             ->sum(function ($po) {
                 return $po->local_deli_fee ?: 0;

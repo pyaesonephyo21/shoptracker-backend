@@ -95,6 +95,7 @@ export interface PurchaseOrderItem {
     product_variant?: ProductVariant;
     quantity: number;
     received_quantity?: number | null;
+    cancelled_quantity: number;
     original_cost: number;
     unit_cost: number;
     batch_unit_cost?: number | null;
@@ -118,7 +119,7 @@ export interface PurchaseOrder {
     id: number;
     batch_name: string;
     order_type: string;
-    status: "pending" | "partially_arrived" | "arrived" | "cancelled";
+    status: "pending" | "partially_arrived" | "arrived" | "closed_with_shortage" | "cancelled";
     supplier_name: string;
     supplier_id: number | null;
     supplier?: {
@@ -133,15 +134,28 @@ export interface PurchaseOrder {
     cargo_fee: number;
     local_deli_fee: number;
     grand_total: number;
+    shortage_credit: number;
+    supplier_refunded_amount: number;
+    shortage_refund_closed_at?: string | null;
+    shortage_loss_expense_id?: number | null;
+    cancelled_units?: number | null;
     adjustment_amount?: number;
     adjustment_reason?: string | null;
     payment_status: "paid" | "partial" | "unpaid";
     paid_amount: number;
     note: string | null;
     cancel_reason?: string | null;
-    activities?: any[];
+    activities?: PurchaseOrderActivity[];
     created_at: string;
     updated_at: string;
     foreign_deli_fee?: number;
     items?: PurchaseOrderItem[];
+}
+
+interface PurchaseOrderActivity {
+    id: number;
+    description: string;
+    created_at: string;
+    causer?: { name: string } | null;
+    properties?: { by?: string; details?: Record<string, unknown> };
 }

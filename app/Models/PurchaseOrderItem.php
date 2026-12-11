@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,7 +18,18 @@ class PurchaseOrderItem extends Model
         'unit_cost' => 'float',
         'line_total' => 'float',
         'retail_price' => 'float',
+        'cancelled_quantity' => 'integer',
     ];
+
+    public function outstandingQuantity(): int
+    {
+        return max(0, $this->quantity - (int) $this->received_quantity - (int) $this->cancelled_quantity);
+    }
+
+    public function scopeOutstanding(Builder $query): Builder
+    {
+        return $query->whereRaw('quantity > COALESCE(received_quantity, 0) + cancelled_quantity');
+    }
 
     // ==========================
     // RELATIONSHIPS

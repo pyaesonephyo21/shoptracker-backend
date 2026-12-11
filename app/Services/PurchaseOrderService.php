@@ -11,6 +11,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderService
 {
@@ -68,6 +69,7 @@ class PurchaseOrderService
                 'grand_total' => $grandTotal,
                 'payment_status' => $paymentStatus,
                 'paid_amount' => $paidAmount,
+                'supplier_paid_amount' => $paidAmount,
                 'note' => $data['note'] ?? null,
             ]);
 
@@ -224,6 +226,7 @@ class PurchaseOrderService
                 'grand_total' => $grandTotal,
                 'payment_status' => $paymentStatus,
                 'paid_amount' => $paidAmount,
+                'supplier_paid_amount' => $paidAmount,
                 'note' => $data['note'] ?? null,
             ]);
 
@@ -271,15 +274,11 @@ class PurchaseOrderService
     public function markAsArrived(PurchaseOrder $po, array $arrivalData): PurchaseOrder
     {
         return DB::transaction(function () use ($po, $arrivalData) {
-            if ($po->status === 'arrived') {
-                throw new Exception('This purchase order has already been fully received.');
-            }
-            if ($po->status === 'cancelled') {
-                throw new Exception('Cannot receive shipments for a cancelled purchase order.');
+            $po = PurchaseOrder::where('shop_id', $po->shop_id)->lockForUpdate()->findOrFail($po->id);
+            if (! in_array($po->status, ['pending', 'partially_arrived'], true)) {
+                throw ValidationException::withMessages(['received_items' => 'This purchase order is closed for receiving.']);
             }
 
-            // Lock PO and items
-            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
             $items = $po->items()->lockForUpdate()->get();
 
             $totalPoOrderedQty = $items->sum('quantity') ?: 1;
@@ -287,6 +286,8 @@ class PurchaseOrderService
             $shipmentLocalDeliFee = (float) ($arrivalData['local_deli_fee'] ?? 0);
             $shipmentAdjustmentAmount = (float) ($arrivalData['adjustment_amount'] ?? 0);
             $shipmentAdjustmentReason = $arrivalData['adjustment_reason'] ?? null;
+            $supplierPayment = (float) ($arrivalData['supplier_payment'] ?? 0);
+            $po->supplier_paid_amount = round($po->supplierPaymentAmount() + $supplierPayment, 2);
 
             $receivedItemsMap = collect($arrivalData['received_items'] ?? [])->keyBy('id');
             $totalShipmentQuantity = 0;
@@ -308,6 +309,15 @@ class PurchaseOrderService
                     continue;
                 }
 
+                if (isset($itemData['previous_received_quantity'])
+                    && (int) $itemData['previous_received_quantity'] !== (int) $item->received_quantity) {
+                    throw ValidationException::withMessages(['received_items' => 'A shipment was already recorded for these items. Reload the purchase order before receiving more.']);
+                }
+
+                if ($shipmentQty > $item->outstandingQuantity()) {
+                    throw ValidationException::withMessages(['received_items' => 'Receiving quantities cannot exceed the units still expected on the purchase order.']);
+                }
+
                 $rowCargoFee = (float) ($itemData['allocated_cargo_fee'] ?? 0);
                 $rowAdjustment = (float) ($itemData['allocated_adjustment_amount'] ?? 0);
                 $retailPrice = isset($itemData['retail_price']) && $itemData['retail_price'] !== '' && $itemData['retail_price'] !== null
@@ -325,7 +335,10 @@ class PurchaseOrderService
                 $finalUnitCostMmk = $baseUnitCostMmk + $foreignDeliPerUnit + $supplierFeePerUnit - $discountPerUnit + $cargoPerUnit + $adjPerUnit;
 
                 // Lock Variant and handle deficit for pre-ordered items
-                $variant = ProductVariant::withTrashed()->lockForUpdate()->findOrFail($item->product_variant_id);
+                $variant = ProductVariant::withTrashed()
+                    ->whereHas('product', fn ($query) => $query->where('shop_id', $po->shop_id))
+                    ->lockForUpdate()
+                    ->findOrFail($item->product_variant_id);
                 $currentStock = $variant->stock_quantity;
                 $batchRemainingQty = $shipmentQty;
 
@@ -381,7 +394,7 @@ class PurchaseOrderService
             }
 
             if ($totalShipmentQuantity === 0) {
-                throw new Exception('Please enter a receiving quantity of at least 1 for the items arriving in this shipment.');
+                throw ValidationException::withMessages(['received_items' => 'Enter at least one unit to receive in this shipment.']);
             }
 
             $effectiveShipmentCargo = max($totalShipmentCargoFee, (float) ($arrivalData['cargo_fee'] ?? 0));
@@ -396,28 +409,14 @@ class PurchaseOrderService
 
             // Recalculate Grand Total
             $baseGoodsAndForeign = ($po->total_goods_cost + $po->foreign_deli_fee + $po->supplier_fee - $po->total_discount) * $po->exchange_rate;
-            $po->grand_total = $baseGoodsAndForeign + $po->cargo_fee + $po->local_deli_fee + $po->adjustment_amount;
+            $po->grand_total = round($baseGoodsAndForeign + $po->cargo_fee + $po->local_deli_fee + $po->adjustment_amount - $po->shortage_credit, 2);
+            $po->refreshReceivingStatus($items);
 
-            // Re-fetch items to verify completion status
-            $freshItems = $po->items()->get();
-            $allFullyReceived = $freshItems->every(function ($it) {
-                return ($it->received_quantity ?? 0) >= $it->quantity;
-            });
-
-            if ($allFullyReceived) {
-                $po->status = 'arrived';
-                $po->payment_status = 'paid';
-                $po->paid_amount = $po->grand_total;
-            } else {
-                $po->status = 'partially_arrived';
-            }
-            $po->save();
-
-            // Finance Cash Outflow for this shipment
-            $shipmentOutflow = $effectiveShipmentCargo + $shipmentLocalDeliFee + $shipmentAdjustmentAmount;
+            $shipmentOutflow = max(0, round($effectiveShipmentCargo + $shipmentLocalDeliFee + $shipmentAdjustmentAmount, 2));
+            $cashFlow = app(CashFlowService::class);
             if ($shipmentOutflow > 0) {
-                $shipmentLabel = $allFullyReceived ? 'Final Shipment' : 'Partial Shipment';
-                app(CashFlowService::class)->recordOutflow(
+                $shipmentLabel = $po->status === 'partially_arrived' ? 'Partial Shipment' : 'Final Shipment';
+                $cashFlow->recordOutflow(
                     $po->shop_id,
                     $shipmentOutflow,
                     'purchase',
@@ -425,14 +424,21 @@ class PurchaseOrderService
                     PurchaseOrder::class,
                     $po->id
                 );
-                $po->paid_amount += $shipmentOutflow;
-                $po->save();
             }
 
-            $po->logAction($allFullyReceived ? 'arrived' : 'partially_arrived', [
+            if ($supplierPayment > 0) {
+                $cashFlow->recordOutflow($po->shop_id, $supplierPayment, 'purchase', 'Supplier payment for PO '.$po->batch_name, PurchaseOrder::class, $po->id);
+            }
+
+            $po->paid_amount = round($po->paid_amount + $shipmentOutflow + $supplierPayment, 2);
+            $po->refreshPaymentStatus();
+            $po->save();
+
+            $po->logAction($po->status, [
                 'received_qty_now' => $totalShipmentQuantity,
                 'cargo_fee_now' => $effectiveShipmentCargo,
                 'local_deli_now' => $shipmentLocalDeliFee,
+                'supplier_payment_mmk' => $supplierPayment,
             ]);
 
             return $po;
@@ -445,11 +451,16 @@ class PurchaseOrderService
     public function cancelOrder(PurchaseOrder $po, string $reason = 'Manual Cancellation', $refundAmount = null): PurchaseOrder
     {
         return DB::transaction(function () use ($po, $reason, $refundAmount) {
+            $po = PurchaseOrder::where('shop_id', $po->shop_id)->lockForUpdate()->findOrFail($po->id);
             if ($po->status !== 'pending') {
                 throw new Exception('Only pending purchase orders can be cancelled.');
             }
 
-            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
+            $refundToReceive = $refundAmount ?? $po->paid_amount;
+            if ($refundToReceive < 0 || $refundToReceive > $po->paid_amount) {
+                throw new Exception('The cancellation refund must be between zero and the amount paid.');
+            }
+
             $items = $po->items()->lockForUpdate()->get();
 
             foreach ($items as $item) {
@@ -468,7 +479,6 @@ class PurchaseOrderService
                 $variant->update(['pending_stock' => $newPendingStock]);
             }
 
-            $refundToReceive = $refundAmount ?? $po->paid_amount;
             $lossAmount = $po->paid_amount - $refundToReceive;
 
             if ($refundToReceive > 0) {

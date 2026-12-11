@@ -837,11 +837,11 @@ class SalesOrderService
                 ->latest('created_at')
                 ->first();
 
-            // Fetch all pending PO items for this product
             $pendingPoItems = PurchaseOrderItem::where('product_variant_id', $variant->id)
+                ->outstanding()
                 ->whereHas('purchaseOrder', function ($q) use ($order) {
                     $q->where('shop_id', $order->shop_id)
-                        ->where('status', 'pending');
+                        ->whereIn('status', ['pending', 'partially_arrived']);
                 })
                 ->orderBy('created_at', 'asc')
                 ->get();
@@ -857,7 +857,7 @@ class SalesOrderService
                     break;
                 }
 
-                $availableInThisPo = $poItem->quantity;
+                $availableInThisPo = $poItem->outstandingQuantity();
 
                 // Skip items that belong to older pre-orders
                 if ($skippedQty < $preorderedBeforeThisSale) {

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ResolvePurchaseOrderShortage;
 use App\Exports\PurchaseOrderExport;
 use App\Http\Requests\MarkPurchaseOrderArrivedRequest;
+use App\Http\Requests\ResolvePurchaseOrderShortageRequest;
 use App\Http\Requests\StorePurchaseOrderRequest;
 use App\Http\Requests\UpdatePurchaseOrderRequest;
 use App\Models\Product;
@@ -15,6 +17,8 @@ use App\Services\PurchaseOrderService;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -23,6 +27,7 @@ class PurchaseOrderController extends Controller
     public function index(Request $request)
     {
         $query = PurchaseOrder::with(['supplier'])
+            ->withSum('items as cancelled_units', 'cancelled_quantity')
             ->filter($request->only(['search', 'status', 'payment_status', 'start_date', 'end_date']));
 
         $orders = $query->latest()->paginate(15)->withQueryString();
@@ -76,17 +81,18 @@ class PurchaseOrderController extends Controller
     {
         $order = $purchaseOrder->load(['items.productVariant.product', 'supplier', 'activities']);
 
-        // If order arrived, fetch associated batches to get the retail price that was set
         $batches = collect();
-        if ($order->status === 'arrived') {
+        if (in_array($order->status, ['partially_arrived', 'arrived', 'closed_with_shortage'], true)) {
             $batches = ProductBatch::where('reference_type', PurchaseOrder::class)
                 ->where('reference_id', $order->id)
+                ->latest('id')
                 ->get()
+                ->unique('product_variant_id')
                 ->keyBy('product_variant_id');
         }
 
         foreach ($order->items as $item) {
-            if ($order->status === 'arrived' && $batches->has($item->product_variant_id)) {
+            if ($batches->has($item->product_variant_id)) {
                 $batch = $batches->get($item->product_variant_id);
                 $item->batch_retail_price = $batch->retail_price;
                 $item->batch_unit_cost = $batch->unit_cost;
@@ -104,8 +110,9 @@ class PurchaseOrderController extends Controller
 
             // Fetch pending retail price from other pending POs
             $pendingItem = PurchaseOrderItem::where('product_variant_id', $item->product_variant_id)
+                ->outstanding()
                 ->whereHas('purchaseOrder', function ($q) {
-                    $q->where('status', 'pending');
+                    $q->whereIn('status', ['pending', 'partially_arrived']);
                 })
                 ->whereNotNull('retail_price')
                 ->where('purchase_order_id', '!=', $order->id)
@@ -115,8 +122,14 @@ class PurchaseOrderController extends Controller
             $item->pending_retail_price = $pendingItem ? $pendingItem->retail_price : null;
         }
 
+        $canManageSupplierPayments = Gate::allows('resolveShortage', $order);
+
         return Inertia::render('Inventory/PurchaseOrderDetail', [
             'order' => $order,
+            'canManageSupplierPayments' => $canManageSupplierPayments,
+            'shortageSubmissionId' => $canManageSupplierPayments ? Str::uuid()->toString() : null,
+            'supplierRefundLimit' => $order->supplierRefundLimit(),
+            'supplierPaidAmount' => $order->supplierPaymentAmount(),
         ]);
     }
 
@@ -152,17 +165,38 @@ class PurchaseOrderController extends Controller
         }
     }
 
-    // Assuming we need a method for arriving the PO.
-    // Wait, the frontend PurchaseOrderDetail might not have an "Arrive" button yet, or it's a POST to `/inventory/purchase-orders/{id}/arrive`
     public function markAsArrived(MarkPurchaseOrderArrivedRequest $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $service): RedirectResponse
     {
-        try {
-            $service->markAsArrived($purchaseOrder, $request->validated());
+        $service->markAsArrived($purchaseOrder, $request->validated());
 
-            return back()->with('success', 'Shipment arrival processed successfully.');
-        } catch (Exception $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
-        }
+        return back()->with('success', 'Shipment arrival processed successfully.');
+    }
+
+    public function resolveShortage(ResolvePurchaseOrderShortageRequest $request, PurchaseOrder $purchaseOrder, ResolvePurchaseOrderShortage $action): RedirectResponse
+    {
+        $action->execute($purchaseOrder, $request->validated());
+
+        return back()->with('success', 'Supplier shortage or refund recorded.');
+    }
+
+    public function closeShortageRefund(Request $request, PurchaseOrder $purchaseOrder, ResolvePurchaseOrderShortage $action): RedirectResponse
+    {
+        Gate::authorize('resolveShortage', $purchaseOrder);
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $action->closeRefund($purchaseOrder, $validated['reason'] ?? null);
+
+        return back()->with('success', 'Remaining shortage refund closed.');
+    }
+
+    public function reopenShortageRefund(PurchaseOrder $purchaseOrder, ResolvePurchaseOrderShortage $action): RedirectResponse
+    {
+        Gate::authorize('resolveShortage', $purchaseOrder);
+        $action->reopenRefund($purchaseOrder);
+
+        return back()->with('success', 'Shortage refund reopened.');
     }
 
     public function cancel(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $service): RedirectResponse

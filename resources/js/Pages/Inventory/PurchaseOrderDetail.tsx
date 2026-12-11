@@ -1,15 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
 import { Head, router, useForm, Link } from '@inertiajs/react';
-import { PurchaseOrder } from '@/types/inventory';
+import type { PurchaseOrder } from '@/types/inventory';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { twMerge } from 'tailwind-merge';
-import { ChevronLeft } from 'lucide-react';
-const formatLogValue = (val: any) => {
+import { AlertCircle, ChevronLeft, PackageCheck } from 'lucide-react';
+import { outstandingPurchaseQuantity } from '@/lib/purchaseOrders';
+import PurchaseOrderShortageDialog from './Components/PurchaseOrderShortageDialog';
+
+const LOG_KEY_LABELS: Record<string, string> = {
+    amount_mmk: 'Amount (MMK)',
+    credit_mmk: 'Shortage Credit (MMK)',
+    unrecovered_mmk: 'Unrecovered Loss (MMK)',
+    supplier_payment_mmk: 'Supplier Payment (MMK)',
+    received_qty_now: 'Received Qty',
+    cargo_fee_now: 'Cargo Fee (MMK)',
+    local_deli_now: 'Local Delivery (MMK)',
+    items: 'Items',
+    reason: 'Note',
+};
+
+const formatLogKey = (key: string) =>
+    LOG_KEY_LABELS[key] ?? key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+const formatLogValue = (val: unknown) => {
     if (val === null || val === undefined || val === '') return 'none';
     if (typeof val === 'number') return val.toLocaleString();
     if (typeof val === 'string') {
@@ -22,22 +40,39 @@ const formatLogValue = (val: any) => {
     return String(val);
 };
 
-export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
+interface Props {
+    order: PurchaseOrder;
+    canManageSupplierPayments: boolean;
+    shortageSubmissionId: string | null;
+    supplierRefundLimit: number;
+    supplierPaidAmount: number;
+}
+
+type ReceiptField = 'received_quantity' | 'retail_price' | 'allocated_cargo_fee' | 'allocated_adjustment_amount';
+
+export default function PurchaseOrderDetail({ order, canManageSupplierPayments, shortageSubmissionId, supplierRefundLimit, supplierPaidAmount }: Props) {
     const isArrived = order.status === 'arrived';
     const isPartiallyArrived = order.status === 'partially_arrived';
+    const isClosedWithShortage = order.status === 'closed_with_shortage';
     const isCancelled = order.status === 'cancelled';
     const isPending = order.status === 'pending';
+    const cancelledUnits = (order.items ?? []).reduce((sum, item) => sum + (item.cancelled_quantity || 0), 0);
+    const hasShortage = cancelledUnits > 0 || order.shortage_credit > 0;
+    const isRefundClosed = Boolean(order.shortage_refund_closed_at);
+    const netPaid = Math.max(0, Math.round((order.paid_amount - order.supplier_refunded_amount) * 100) / 100);
+    const remainingDue = Math.max(0, Math.round((order.grand_total - netPaid) * 100) / 100);
+    const unrefundedShortage = Math.max(0, Math.round((order.shortage_credit - order.supplier_refunded_amount) * 100) / 100);
     const [isReceivingMode, setIsReceivingMode] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [cancelReason, setCancelReason] = useState("");
     const [refundAmount, setRefundAmount] = useState<string | number>("");
 
     const initialReceivedItems = order.items?.map(item => {
-        const alreadyReceived = item.received_quantity || 0;
-        const remaining = Math.max(0, item.quantity - alreadyReceived);
+        const remaining = outstandingPurchaseQuantity(item);
         const rp = item.retail_price || item.product_variant?.retail_price;
         return {
             id: item.id,
+            previous_received_quantity: item.received_quantity ?? 0,
             received_quantity: remaining > 0 ? remaining.toString() : '0',
             retail_price: (rp === 0 || !rp) ? '' : rp.toString(),
             allocated_cargo_fee: '',
@@ -45,15 +80,17 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
         };
     }) || [];
 
-    const { data, setData, post, processing, errors, clearErrors } = useForm({
+    const initialReceipt = {
         cargo_fee: '',
         local_deli_fee: '',
+        supplier_payment: '',
         adjustment_amount: '',
         adjustment_reason: '',
         received_items: initialReceivedItems
-    });
+    };
+    const { data, setData, post, processing, errors, clearErrors } = useForm(initialReceipt);
 
-    const formatMMK = (val: number) => Math.round(Number(val)).toLocaleString();
+    const formatMMK = (val: number) => Number(val).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
     // Calculate total receiving now across items
     const totalReceivingNow = data.received_items.reduce((sum, ri) => sum + (Number(ri.received_quantity) || 0), 0);
@@ -61,12 +98,12 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
     // Sum of item-level cargo fees
     const sumAllocatedCargo = data.received_items.reduce((sum, ri) => sum + (Number(ri.allocated_cargo_fee) || 0), 0);
     const effectiveShipmentCargo = sumAllocatedCargo > 0 ? sumAllocatedCargo : (Number(data.cargo_fee) || 0);
-    const totalShipmentCashOutflow = effectiveShipmentCargo + (Number(data.local_deli_fee) || 0) + (Number(data.adjustment_amount) || 0);
+    const totalShipmentCashOutflow = Math.max(0, effectiveShipmentCargo + (Number(data.local_deli_fee) || 0) + (Number(data.adjustment_amount) || 0))
+        + (Number(data.supplier_payment) || 0);
 
     // Check if this shipment completes all remaining items
     const willFullyComplete = (order.items || []).every(item => {
-        const alreadyReceived = item.received_quantity || 0;
-        const remaining = Math.max(0, item.quantity - alreadyReceived);
+        const remaining = outstandingPurchaseQuantity(item);
         const receivingNow = Number(data.received_items.find(ri => ri.id === item.id)?.received_quantity) || 0;
         return receivingNow >= remaining;
     });
@@ -84,7 +121,6 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
         e.preventDefault();
         post(`/inventory/purchase-orders/${order.id}/arrive`, {
             onSuccess: () => setIsReceivingMode(false),
-            onError: () => alert('Failed to process shipment arrival')
         });
     };
 
@@ -102,16 +138,8 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
         });
     };
 
-    const setItemField = (itemId: number, field: string, val: string) => {
-        const newItems = [...data.received_items];
-        const idx = newItems.findIndex(ri => ri.id === itemId);
-        if (idx !== -1) {
-            (newItems[idx] as any)[field] = val;
-            setData('received_items', newItems);
-            if (field === 'retail_price') {
-                clearErrors(`received_items.${idx}.retail_price`);
-            }
-        }
+    const setItemField = (itemId: number, field: ReceiptField, val: string) => {
+        setData('received_items', data.received_items.map(item => item.id === itemId ? { ...item, [field]: val } : item));
     };
 
     return (
@@ -137,13 +165,14 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                         </button>
                         <div>
                             <h1 className="text-2xl font-black text-black dark:text-white tracking-tight">{order.batch_name}</h1>
-                            <div className="flex items-center gap-2 mt-1">
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <span className={twMerge("text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border",
                                     isArrived ? "bg-black text-white dark:bg-white dark:text-black border-black dark:border-white" :
-                                        isPartiallyArrived ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500/50 text-amber-600 dark:text-amber-400" :
-                                            isCancelled ? "bg-transparent border-zinc-300 dark:border-zinc-700 text-zinc-500 line-through decoration-zinc-400" :
-                                                "bg-transparent border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400")}>
-                                    {order.status.replace(/_/g, ' ')}
+                                        isClosedWithShortage ? "bg-orange-50 dark:bg-orange-950/40 border-orange-500/50 text-orange-700 dark:text-orange-400" :
+                                            isPartiallyArrived ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500/50 text-amber-600 dark:text-amber-400" :
+                                                isCancelled ? "bg-transparent border-zinc-300 dark:border-zinc-700 text-zinc-500 line-through decoration-zinc-400" :
+                                                    "bg-transparent border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400")}>
+                                    {isClosedWithShortage ? 'Completed · With Shortage' : order.status.replace(/_/g, ' ')}
                                 </span>
                                 <span className="text-xs text-zinc-400 font-medium">
                                     {new Date(order.created_at).toLocaleDateString()} • {order.supplier_name || 'Local Shop'}
@@ -156,7 +185,7 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                             )}
                         </div>
                     </div>
-                    {(order.status === 'pending' || order.status === 'partially_arrived') && !isReceivingMode && (
+                    {isPending && !isReceivingMode && (
                         <Link
                             href={`/inventory/purchase-orders/${order.id}/edit`}
                             className="inline-flex items-center justify-center border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-bold uppercase tracking-widest h-9 px-4 rounded-md transition-colors"
@@ -165,6 +194,88 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                         </Link>
                     )}
                 </div>
+
+                {hasShortage && (
+                    <div className={twMerge(
+                        'mb-6 rounded-2xl border p-4 flex flex-col gap-3',
+                        !isRefundClosed && supplierRefundLimit > 0
+                            ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20'
+                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60'
+                    )}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                {isClosedWithShortage ? (
+                                    <PackageCheck className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" />
+                                ) : (
+                                    <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                                )}
+                                <span className="text-xs font-black uppercase tracking-wider text-black dark:text-white">
+                                    {isClosedWithShortage ? 'PO Completed with Shortage' : 'Partial Shortage Recorded'}
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className={twMerge(
+                                    'text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border',
+                                    isRefundClosed
+                                        ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+                                        : order.supplier_refunded_amount === 0
+                                            ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+                                            : unrefundedShortage > 0
+                                                ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                                                : 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                                )}>
+                                    {isRefundClosed
+                                        ? 'Refund Closed'
+                                        : order.supplier_refunded_amount === 0
+                                            ? 'No Refund Received'
+                                            : unrefundedShortage > 0
+                                                ? 'Partial Refund'
+                                                : 'Fully Refunded'}
+                                </span>
+                                {isRefundClosed && canManageSupplierPayments && (
+                                    <button
+                                        type="button"
+                                        onClick={() => router.post(`/inventory/purchase-orders/${order.id}/shortage/reopen`, {}, { preserveScroll: true })}
+                                        className="text-[11px] font-medium text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 underline-offset-2 hover:underline"
+                                    >
+                                        Reopen
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                            <div>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">Shortage Amount</span>
+                                <span className="text-sm font-black text-black dark:text-white">
+                                    {formatMMK(order.shortage_credit)} MMK
+                                </span>
+                                <span className="text-[11px] text-zinc-500 block">{cancelledUnits} pcs undelivered</span>
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">Refund Received</span>
+                                <span className="text-sm font-black text-emerald-700 dark:text-emerald-400">
+                                    {formatMMK(order.supplier_refunded_amount)} MMK
+                                </span>
+                            </div>
+                            <div className="col-span-2 sm:col-span-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
+                                    {!isRefundClosed && supplierRefundLimit > 0
+                                        ? 'Pending Refund'
+                                        : isRefundClosed
+                                            ? 'Unrecovered (Sunk Cost)'
+                                            : 'Unrecovered Shortage'}
+                                </span>
+                                <span className={twMerge(
+                                    'text-sm font-black',
+                                    !isRefundClosed && supplierRefundLimit > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-700 dark:text-zinc-300'
+                                )}>
+                                    {formatMMK(!isRefundClosed && supplierRefundLimit > 0 ? supplierRefundLimit : unrefundedShortage)} MMK
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -189,18 +300,54 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                 <CostRow label={`Adjustment (${order.adjustment_reason || 'Misc'})`} value={Number(order.adjustment_amount)} />
                             )}
 
+                            {hasShortage && (
+                                <>
+                                    <CostRow label="Total Before Shortage" value={order.grand_total + order.shortage_credit} />
+                                    <CostRow label={`Shortage Credit (${cancelledUnits} pcs)`} value={-order.shortage_credit} />
+                                </>
+                            )}
                             <CostRow label="GRAND TOTAL" value={order.grand_total} isTotal />
 
-                            <div className="mt-6 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+                            <div className="mt-6 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-col gap-2.5">
                                 <div className="flex justify-between items-center">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase">Paid Amount</span>
+                                    <span className="text-xs font-bold text-zinc-500 uppercase">
+                                        {hasShortage ? 'Gross Paid' : 'Paid Amount'}
+                                    </span>
                                     <div className="flex flex-col items-end">
-                                        <span className="text-sm font-black text-black dark:text-white">{formatMMK(order.paid_amount)}</span>
+                                        <span className="text-sm font-black text-black dark:text-white">{formatMMK(order.paid_amount)} MMK</span>
                                         <span className={twMerge("text-[10px] font-bold uppercase tracking-widest", order.payment_status === "paid" ? "text-green-600 dark:text-green-500" : "text-red-500")}>
                                             {order.payment_status}
                                         </span>
                                     </div>
                                 </div>
+
+                                {hasShortage && (
+                                    <div className="pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex flex-col gap-2">
+                                        <div className="flex justify-between items-center text-xs">
+                                            <span className="font-medium text-zinc-500">Supplier Refunded</span>
+                                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                                {order.supplier_refunded_amount > 0 ? `+${formatMMK(order.supplier_refunded_amount)}` : '0'} MMK
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-xs">
+                                            <span className="font-bold text-zinc-700 dark:text-zinc-300">Net Paid</span>
+                                            <span className="font-black text-black dark:text-white">{formatMMK(netPaid)} MMK</span>
+                                        </div>
+                                        {supplierRefundLimit > 0 && (
+                                            <div className="flex justify-between items-center text-xs">
+                                                <span className="font-semibold text-amber-700 dark:text-amber-400">Refund Available</span>
+                                                <span className="font-black text-amber-700 dark:text-amber-400">{formatMMK(supplierRefundLimit)} MMK</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {remainingDue > 0 && (
+                                    <div className="flex justify-between items-center text-xs pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                                        <span className="font-semibold text-zinc-500">Remaining Balance Due</span>
+                                        <span className="font-black text-red-600 dark:text-red-400">{formatMMK(remainingDue)} MMK</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -214,6 +361,7 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                 <div className="flex flex-col border border-zinc-100 dark:border-zinc-800 rounded-2xl overflow-hidden bg-white dark:bg-black">
                                     {order.items?.map((item) => {
                                         const alreadyReceived = item.received_quantity || 0;
+                                        const remaining = outstandingPurchaseQuantity(item);
                                         const isFullyReceived = alreadyReceived >= item.quantity;
                                         const isPartiallyRcvd = alreadyReceived > 0 && alreadyReceived < item.quantity;
 
@@ -247,14 +395,19 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                                         </span>
                                                     ) : isPartiallyRcvd ? (
                                                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                                                            ⚡ Received: {alreadyReceived} / {item.quantity} ({item.quantity - alreadyReceived} remaining)
+                                                            Received: {alreadyReceived} / {item.quantity}{remaining > 0 && ` (${remaining} still expected)`}
                                                         </span>
                                                     ) : (
                                                         <span className="text-[11px] font-medium text-zinc-400">
-                                                            Pending Arrival (0 / {item.quantity} received)
+                                                            Received: 0 / {item.quantity}{remaining > 0 && ` (${remaining} still expected)`}
                                                         </span>
                                                     )}
 
+                                                    {item.cancelled_quantity > 0 && (
+                                                        <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                                            {item.cancelled_quantity} undelivered
+                                                        </span>
+                                                    )}
                                                     {Number(item.allocated_cargo_fee) > 0 && (
                                                         <span className="text-[11px] text-zinc-500 font-medium ml-2">
                                                             Cargo Paid: {formatMMK(Number(item.allocated_cargo_fee))} MMK
@@ -289,7 +442,7 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                 <div className="flex flex-col gap-4">
                                     {order.items?.map((item) => {
                                         const alreadyReceived = item.received_quantity || 0;
-                                        const remaining = Math.max(0, item.quantity - alreadyReceived);
+                                        const remaining = outstandingPurchaseQuantity(item);
                                         const itemForm = data.received_items.find(ri => ri.id === item.id);
                                         const receivingNow = Number(itemForm?.received_quantity) || 0;
                                         const isCompleted = remaining === 0;
@@ -332,7 +485,11 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                                 </div>
 
                                                 {isCompleted ? (
-                                                    <p className="text-xs text-zinc-400 italic">This product has been fully received in prior shipments.</p>
+                                                    <p className="text-xs text-zinc-400 italic">
+                                                        {item.cancelled_quantity > 0
+                                                            ? `${item.cancelled_quantity} units confirmed undelivered. This line is closed.`
+                                                            : 'This product has been fully received in prior shipments.'}
+                                                    </p>
                                                 ) : (
                                                     <div className="flex flex-col gap-4">
                                                         {/* Stepper and quick fill */}
@@ -454,6 +611,29 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                                 className="bg-zinc-900 border-zinc-800 text-white h-8 mt-1 text-xs"
                                             />
                                         </div>
+                                        {canManageSupplierPayments && (
+                                            <div>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <Label htmlFor="shipment-supplier-payment" className="text-[10px] uppercase font-bold text-zinc-400">Supplier Payment Now (MMK)</Label>
+                                                    {remainingDue > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setData('supplier_payment', String(remainingDue))}
+                                                            className="text-[10px] font-bold text-amber-400 hover:text-amber-300"
+                                                        >
+                                                            Due: {formatMMK(remainingDue)}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <FormattedNumberInput
+                                                    id="shipment-supplier-payment"
+                                                    value={data.supplier_payment}
+                                                    onChange={value => setData('supplier_payment', value)}
+                                                    placeholder="0"
+                                                    className="bg-zinc-900 border-zinc-800 text-white h-8 mt-1 text-xs"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="flex justify-between items-center pt-3 border-t border-zinc-800">
@@ -464,11 +644,16 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                         <div className="text-right">
                                             <span className="text-[10px] uppercase font-bold text-zinc-400 block">PO Status After</span>
                                             <span className={twMerge("text-xs font-bold uppercase tracking-wider", willFullyComplete ? "text-green-400" : "text-amber-400")}>
-                                                {willFullyComplete ? "✓ Fully Complete (Arrived)" : "⚡ Partially Arrived"}
+                                                {willFullyComplete ? (hasShortage ? 'Closed with shortage' : 'Arrived') : 'Partially arrived'}
                                             </span>
                                         </div>
                                     </div>
 
+                                    {Object.keys(errors).length > 0 && (
+                                        <ul role="alert" className="grid gap-1 text-xs text-red-300">
+                                            {Object.entries(errors).map(([field, error]) => <li key={field}>{error}</li>)}
+                                        </ul>
+                                    )}
                                     <Button
                                         type="submit"
                                         disabled={processing || totalReceivingNow === 0}
@@ -483,15 +668,25 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                             </form>
                         )}
 
-                        {!isArrived && !isCancelled && !isReceivingMode && (
+                        {(isPending || isPartiallyArrived) && !isReceivingMode && (
                             <div className="flex flex-col gap-4">
-                                <Button onClick={() => setIsReceivingMode(true)} className="w-full h-14 tracking-widest uppercase font-bold text-sm">
+                                <Button onClick={() => { setData(initialReceipt); clearErrors(); setIsReceivingMode(true); }} className="w-full h-14 tracking-widest uppercase font-bold text-sm">
                                     {isPartiallyArrived ? "RECEIVE NEXT SHIPMENT" : "RECEIVE SHIPMENT (MARK ARRIVED)"}
                                 </Button>
-                                <Button onClick={() => setShowCancelModal(true)} variant="outline" className="w-full h-12 tracking-widest uppercase font-bold text-sm text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900/50 dark:hover:bg-red-900/20">
-                                    CANCEL ORDER
-                                </Button>
+                                {isPending && (
+                                    <Button onClick={() => setShowCancelModal(true)} variant="outline" className="w-full h-12 tracking-widest uppercase font-bold text-sm text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-red-900/50 dark:hover:bg-red-900/20">
+                                        CANCEL ORDER
+                                    </Button>
+                                )}
                             </div>
+                        )}
+                        {shortageSubmissionId && !isReceivingMode && (isPartiallyArrived || (isClosedWithShortage && supplierRefundLimit > 0)) && (
+                            <PurchaseOrderShortageDialog
+                                order={order}
+                                submissionId={shortageSubmissionId}
+                                refundLimit={supplierRefundLimit}
+                                supplierPaidAmount={supplierPaidAmount}
+                            />
                         )}
                     </div>
                 </div>
@@ -503,8 +698,8 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                 <h3 className="text-sm font-bold text-zinc-500 uppercase tracking-widest mb-6">Order History</h3>
                 <div className="relative border-l-2 border-zinc-200 dark:border-zinc-800 ml-3 md:ml-4">
                     {Array.isArray(order.activities) && order.activities.length > 0 ? (
-                        order.activities.map((log: any, idx: number) => (
-                            <div key={idx} className="mb-8 ml-6 relative">
+                        order.activities.map(log => (
+                            <div key={log.id} className="mb-8 ml-6 relative">
                                 <div className="absolute -left-[31px] top-1 h-3 w-3 rounded-full bg-blue-500 border-2 border-white dark:border-black"></div>
                                 <div className="flex flex-col md:flex-row md:items-baseline gap-1 md:gap-3 mb-1">
                                     <h4 className="font-bold text-black dark:text-white uppercase tracking-wide text-sm">
@@ -519,9 +714,9 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                 </div>
                                 {log.properties?.details && Object.keys(log.properties.details).length > 0 && (
                                     <div className="mt-3 p-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-mono overflow-x-auto flex flex-col gap-1">
-                                        {Object.entries(log.properties.details).map(([key, value]: any) => {
+                                        {Object.entries(log.properties.details).map(([key, value]) => {
                                             if (key === 'changes' && typeof value === 'object' && value !== null) {
-                                                return Object.entries(value).map(([changeKey, changeVal]: [string, any]) => (
+                                                return Object.entries(value as Record<string, { old?: unknown; new?: unknown }>).map(([changeKey, changeVal]) => (
                                                     <div key={changeKey} className="flex gap-4">
                                                         <span className="text-zinc-500 min-w-[120px] font-bold">{changeKey}:</span>
                                                         <div className="flex gap-2 items-center">
@@ -534,7 +729,7 @@ export default function PurchaseOrderDetail({ order }: { order: PurchaseOrder })
                                             }
                                             return (
                                                 <div key={key} className="flex gap-4">
-                                                    <span className="text-zinc-500 min-w-[120px] font-bold">{key}:</span>
+                                                    <span className="text-zinc-500 min-w-[140px] font-bold">{formatLogKey(key)}:</span>
                                                     <span className="text-black dark:text-white font-bold">{formatLogValue(value)}</span>
                                                 </div>
                                             );

@@ -24,8 +24,8 @@ class SetupCashFlow extends Command
         $this->info('Backfilling cash transactions...');
 
         DB::transaction(function () use ($cashFlowService) {
-            // 1. Clear existing transactions to avoid duplicates if run multiple times
-            DB::table('cash_transactions')->truncate();
+            // Refunds and individual PO payments cannot be reconstructed from aggregate balances.
+            DB::table('cash_transactions')->whereIn('type', ['sale', 'expense'])->delete();
 
             // 2. Backfill SalesOrderPayments
             $payments = SalesOrderPayment::with('salesOrder')->get();
@@ -62,7 +62,12 @@ class SetupCashFlow extends Command
             }
 
             // 4. Backfill Purchase Orders
-            $pos = PurchaseOrder::where('paid_amount', '>', 0)->get();
+            $pos = PurchaseOrder::where('paid_amount', '>', 0)
+                ->whereDoesntHave('cashTransactions', function ($query) {
+                    $query->where('type', 'purchase')
+                        ->whereColumn('cash_transactions.shop_id', 'purchase_orders.shop_id');
+                })
+                ->get();
             $this->info("Found {$pos->count()} purchase orders with payments.");
 
             foreach ($pos as $po) {

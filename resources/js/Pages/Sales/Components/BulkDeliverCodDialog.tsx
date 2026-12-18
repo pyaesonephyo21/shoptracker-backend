@@ -36,6 +36,7 @@ export default function BulkDeliverCodDialog({
                 order_ids: selectedOrderIds,
             },
             {
+                preserveState: true,
                 preserveScroll: true,
                 onSuccess: () => {
                     setIsSubmitting(false);

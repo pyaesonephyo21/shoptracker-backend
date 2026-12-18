@@ -15,7 +15,8 @@ class TelegramOrderParserServiceTest extends TestCase
     public function test_returns_no_api_key_when_unconfigured(): void
     {
         Config::set('services.gemini.api_key', null);
-        Config::set('services.openrouter.api_key', null);
+        Config::set('services.gemini.fallback_api_key', null);
+        Config::set('services.groq.api_key', null);
 
         $service = new AiAddressParserService;
         $result = $service->parseOrder('Infinity Silver 1', 'fake-base64', 'image/jpeg', []);
@@ -169,38 +170,22 @@ class TelegramOrderParserServiceTest extends TestCase
         $this->assertSame(5, $result['data']['items'][0]['product_variant_id']);
     }
 
-    public function test_falls_back_to_openrouter_when_all_gemini_fail(): void
+    public function test_skips_groq_for_telegram_photo_when_all_gemini_fail(): void
     {
         Config::set('services.gemini.api_key', 'test-gemini-key');
-        Config::set('services.openrouter.api_key', 'test-openrouter-key');
+        Config::set('services.groq.api_key', 'test-groq-key');
 
         Http::fake([
             'https://generativelanguage.googleapis.com/*' => Http::response(['error' => 'quota exceeded'], 429),
-            'https://openrouter.ai/api/v1/chat/completions' => Http::response([
-                'choices' => [
-                    [
-                        'message' => [
-                            'content' => json_encode([
-                                'customer_name' => 'မအေးအေး',
-                                'customer_phone' => '09112233445',
-                                'delivery_address' => 'နေပြည်တော်',
-                                'delivery_notes' => '',
-                                'items' => [
-                                    ['product_variant_id' => 10, 'quantity' => 1],
-                                ],
-                            ]),
-                        ],
-                    ],
-                ],
-            ], 200),
+            'https://api.groq.com/*' => Http::response(['should' => 'not be called'], 200),
         ]);
 
         $service = new AiAddressParserService;
         $result = $service->parseOrder('Product 10', base64_encode('bytes'), 'image/jpeg', []);
 
-        $this->assertTrue($result['success']);
-        $this->assertSame('မအေးအေး', $result['data']['customer_name']);
-        $this->assertSame(10, $result['data']['items'][0]['product_variant_id']);
+        $this->assertFalse($result['success']);
+        $this->assertSame('ai_service_unavailable', $result['reason']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.groq.com'));
     }
 
     public function test_normalizes_burmese_digits_in_quantity(): void
@@ -563,5 +548,64 @@ TEXT;
 
         $this->assertTrue($result['success']);
         $this->assertSame(12500.0, $result['data']['paid_amount']);
+    }
+
+    public function test_parse_order_falls_back_to_deterministic_caption_matcher_when_ai_returns_empty_items(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+        Config::set('services.gemini.models', ['gemini-3-flash-preview']);
+
+        $candidates = [
+            [
+                'id' => 101,
+                'product_name' => 'Infinity Necklace',
+                'variant_sku' => 'INF-SLV',
+                'attributes' => ['Color' => 'Silver'],
+                'price' => 35000,
+                'stock_quantity' => 5,
+            ],
+            [
+                'id' => 102,
+                'product_name' => 'Infinity Necklace',
+                'variant_sku' => 'INF-GLD',
+                'attributes' => ['Color' => 'Gold'],
+                'price' => 38000,
+                'stock_quantity' => 2,
+            ],
+        ];
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => '<think>thinking...</think>'.json_encode([
+                                'customer_name' => 'မသူဇာ',
+                                'customer_phone' => '09250112233',
+                                'delivery_address' => '55x24',
+                                'delivery_notes' => '',
+                                'paid_amount' => 0,
+                                'items' => [],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $service = new AiAddressParserService;
+        $result = $service->parseOrder('Infinity Silver 2 prepaid - 12000', base64_encode('bytes'), 'image/jpeg', $candidates);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('မန္တလေး၊ အောင်မြေသာစံ၊ 55x24', $result['data']['delivery_address']);
+        $this->assertSame(12000.0, $result['data']['paid_amount']);
+        $this->assertSame([['product_variant_id' => 101, 'quantity' => 2]], $result['data']['items']);
+
+        Http::assertSent(function ($request) {
+            $systemMsg = $request->data()['systemInstruction']['parts'][0]['text'] ?? '';
+
+            return str_contains($systemMsg, '#101: Infinity Necklace | SKU: INF-SLV')
+                && ! str_contains($systemMsg, '"stock_quantity"');
+        });
     }
 }

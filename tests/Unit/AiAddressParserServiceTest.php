@@ -15,7 +15,8 @@ class AiAddressParserServiceTest extends TestCase
     public function test_service_returns_no_api_key_when_unconfigured(): void
     {
         Config::set('services.gemini.api_key', null);
-        Config::set('services.openrouter.api_key', null);
+        Config::set('services.gemini.fallback_api_key', null);
+        Config::set('services.groq.api_key', null);
 
         $service = new AiAddressParserService;
         $result = $service->parse('မအိမ့်မှူးခင် 09772775937 ရန်ကုန်');
@@ -111,16 +112,17 @@ class AiAddressParserServiceTest extends TestCase
         $this->assertSame('မန္တလေး', $result['data']['delivery_address']);
     }
 
-    public function test_service_falls_back_to_openrouter_when_all_gemini_fail(): void
+    public function test_service_falls_back_to_groq_when_all_gemini_fail_on_text_input(): void
     {
         Config::set('services.gemini.api_key', 'test-gemini-key');
-        Config::set('services.openrouter.api_key', 'test-openrouter-key');
+        Config::set('services.groq.api_key', 'test-groq-key');
+        Config::set('services.groq.model', 'qwen/qwen3.8-27b');
 
         Http::fake([
             'https://generativelanguage.googleapis.com/*' => function () {
                 throw new ConnectionException('cURL error 28: Operation timed out');
             },
-            'https://openrouter.ai/*' => Http::response([
+            'https://api.groq.com/*' => Http::response([
                 'choices' => [
                     [
                         'message' => [
@@ -140,10 +142,62 @@ class AiAddressParserServiceTest extends TestCase
         $result = $service->parse('ဒေါ်အေးအေး 09987654321 နေပြည်တော်');
 
         $this->assertTrue($result['success']);
+        $this->assertSame('groq:qwen/qwen3.8-27b', $result['source']);
         $this->assertSame('ဒေါ်အေးအေး', $result['data']['customer_name']);
         $this->assertSame('09987654321', $result['data']['customer_phone']);
         $this->assertSame('နေပြည်တော် (ဂိတ်ချိန်းပါ)', $result['data']['delivery_address']);
         $this->assertSame('', $result['data']['delivery_notes']);
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), 'api.groq.com')) {
+                return false;
+            }
+            $sysPrompt = (string) ($request->data()['messages'][0]['content'] ?? '');
+
+            return strlen($sysPrompt) < 3000;
+        });
+    }
+
+    public function test_service_does_not_call_groq_for_images_when_gemini_fails(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+        Config::set('services.groq.api_key', 'test-groq-key');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response(['error' => 'overloaded'], 503),
+            'https://api.groq.com/*' => Http::response(['should' => 'not be called'], 200),
+        ]);
+
+        $service = new AiAddressParserService;
+        $result = $service->parse('', base64_encode('img-bytes'), 'image/jpeg');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('ai_service_unavailable', $result['reason']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.groq.com'));
+    }
+
+    public function test_uses_gemini_fallback_api_key_for_images_when_primary_key_fails(): void
+    {
+        Config::set('services.gemini.api_key', 'primary-key');
+        Config::set('services.gemini.fallback_api_key', 'backup-key');
+        Config::set('services.gemini.models', ['gemini-3-flash-preview']);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*key=primary-key' => Http::response(['error' => 'quota'], 429),
+            'https://generativelanguage.googleapis.com/*key=backup-key' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'customer_name' => 'ကြယ်စင်မိုးဦး',
+                    'customer_phone' => '09266712266',
+                    'address' => 'တာမွေ',
+                    'delivery_notes' => '',
+                ])]]]]],
+            ], 200),
+        ]);
+
+        $result = (new AiAddressParserService)->parse('', base64_encode('img-bytes'), 'image/jpeg');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('ကြယ်စင်မိုးဦး', $result['data']['customer_name']);
     }
 
     public function test_service_appends_secondary_phones_and_rider_instructions_to_address_in_parentheses(): void
@@ -325,6 +379,104 @@ class AiAddressParserServiceTest extends TestCase
             return str_contains($promptText, 'ဟင်္သာကုန်း')
                 && ! str_contains($promptText, 'င်္ဟသာကုန်း')
                 && str_contains($systemText, 'ခွါညို');
+        });
+    }
+
+    public function test_try_decode_json_strips_thinking_blocks_fences_and_unwraps_single_item_lists(): void
+    {
+        $service = new AiAddressParserService;
+
+        $nemotronOutput = "<think>Thinking with {braces} inside reasoning</think>\n```json\n{\"customer_name\":\"မသီတာ\",\"customer_phone\":\"09111222333\",\"address\":\"55x24\"}\n```";
+        $decoded = $service->tryDecodeJsonResponse($nemotronOutput);
+
+        $this->assertIsArray($decoded);
+        $this->assertSame('မသီတာ', $decoded['customer_name']);
+        $this->assertSame('55x24', $decoded['address']);
+
+        $arrayWrapped = json_encode([[
+            'customer_name' => 'ကိုဖြိုး',
+            'customer_phone' => '09444555666',
+            'address' => 'ရန်ကုန်',
+        ]]);
+        $unwrapped = $service->tryDecodeJsonResponse((string) $arrayWrapped);
+
+        $this->assertIsArray($unwrapped);
+        $this->assertSame('ကိုဖြိုး', $unwrapped['customer_name']);
+    }
+
+    public function test_retries_next_model_when_earlier_model_returns_invalid_json_or_groq_400(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+        Config::set('services.gemini.models', ['gemini-3-flash-preview', 'gemini-3.5-flash-lite']);
+        Config::set('services.groq.api_key', 'test-groq-key');
+        Config::set('services.groq.model', 'qwen/qwen3.8-27b');
+
+        $groqAttempts = 0;
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent*' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'Sorry, invalid non-json text']]]]],
+            ], 200),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent*' => Http::response([
+                'error' => ['message' => 'Overloaded'],
+            ], 503),
+            'https://api.groq.com/openai/v1/chat/completions' => function ($request) use (&$groqAttempts) {
+                $groqAttempts++;
+                $payload = $request->data();
+
+                if ($groqAttempts === 1 && isset($payload['response_format'])) {
+                    return Http::response(['error' => ['message' => 'response_format unsupported']], 400);
+                }
+
+                return Http::response([
+                    'choices' => [[
+                        'message' => [
+                            'content' => '<think>Parsing {ignored}</think>{"customer_name":"မမေ","customer_phone":"09777888999","address":"No. 4, 55x24","delivery_notes":""}',
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $service = new AiAddressParserService;
+        $result = $service->parse('မမေ 09777888999 No. 4, 55x24');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('groq:qwen/qwen3.8-27b', $result['source']);
+        $this->assertSame('မမေ', $result['data']['customer_name']);
+        $this->assertSame('မန္တလေး၊ အောင်မြေသာစံ၊ No. 4, 55x24', $result['data']['delivery_address']);
+        $this->assertSame(2, $groqAttempts);
+    }
+
+    public function test_resolve_mandalay_township_ignores_slash_house_numbers_and_non_mandalay_townships(): void
+    {
+        $service = new AiAddressParserService;
+
+        $this->assertSame('အမှတ် ၁၂/၂၄', $service->resolveMandalayTownship('အမှတ် ၁၂/၂၄'));
+        $this->assertSame('No. 12/35 လှိုင်သာယာ', $service->resolveMandalayTownship('No. 12/35 လှိုင်သာယာ'));
+        $this->assertSame('မန္တလေး၊ အောင်မြေသာစံ၊ 55x24', $service->resolveMandalayTownship('55x24'));
+    }
+
+    public function test_gemini_requests_include_thinking_level_config(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+        Config::set('services.gemini.models', ['gemini-3-flash-preview']);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => json_encode([
+                    'customer_name' => 'Test',
+                    'customer_phone' => '09123456789',
+                    'address' => 'ရန်ကုန်',
+                    'delivery_notes' => '',
+                ])]]]]],
+            ], 200),
+        ]);
+
+        (new AiAddressParserService)->parse('Test 09123456789 ရန်ကုန်');
+
+        Http::assertSent(function ($request) {
+            return ($request->data()['generationConfig']['thinkingConfig']['thinkingLevel'] ?? null) === 'minimal';
         });
     }
 }

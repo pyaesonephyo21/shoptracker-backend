@@ -69,6 +69,7 @@ export default function BulkFulfillCodModal({
                 delivery_note: deliveryNote || null,
             },
             {
+                preserveState: true,
                 preserveScroll: true,
                 onSuccess: () => {
                     setIsSubmitting(false);

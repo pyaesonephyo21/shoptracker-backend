@@ -7,6 +7,7 @@ use App\Http\Requests\BulkDeliverCodRequest;
 use App\Http\Requests\BulkFulfillCodRequest;
 use App\Http\Requests\BulkSettleCodRequest;
 use App\Http\Requests\FulfillSalesOrderRequest;
+use App\Http\Requests\SelectableCodOrderIdsRequest;
 use App\Http\Requests\StoreSalesOrderRequest;
 use App\Http\Requests\UpdateSalesOrderRequest;
 use App\Models\Courier;
@@ -15,6 +16,7 @@ use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Services\SalesOrderService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,10 +33,20 @@ class SalesOrderController extends Controller
 
     public function index(Request $request)
     {
+        $filters = $request->only(['status', 'settlement_status', 'payment_method', 'search', 'start_date', 'end_date']);
+
         $query = SalesOrder::with(['items', 'payments'])
-            ->filter($request->only(['status', 'settlement_status', 'payment_method', 'search', 'start_date', 'end_date']));
+            ->filter($filters);
 
         $paginatedOrders = $query->latest()->paginate(15)->withQueryString();
+
+        $codStageCounts = SalesOrder::query()
+            ->filter($filters)
+            ->codEligible()
+            ->whereIn('status', ['pending', 'delivery_added', 'delivered'])
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
 
         $paginatedOrders->getCollection()->transform(function ($order) {
             $latestPayment = $order->payments->sortByDesc('created_at')->first();
@@ -66,6 +78,11 @@ class SalesOrderController extends Controller
 
         return Inertia::render('Sales/SalesList', [
             'orders' => $paginatedOrders,
+            'selectable_cod_counts' => [
+                'pending' => (int) ($codStageCounts['pending'] ?? 0),
+                'delivery_added' => (int) ($codStageCounts['delivery_added'] ?? 0),
+                'delivered' => (int) ($codStageCounts['delivered'] ?? 0),
+            ],
             'couriers' => Courier::all(['id', 'name', 'default_service_fee', 'default_overcharge']),
             'payment_methods' => PaymentMethod::where('is_active', true)->get(['id', 'name', 'code']),
             'filters' => [
@@ -351,5 +368,24 @@ class SalesOrderController extends Controller
         } catch (Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function selectableIds(SelectableCodOrderIdsRequest $request): JsonResponse
+    {
+        $targetStatus = (string) $request->validated('target_status');
+
+        $ids = SalesOrder::query()
+            ->filter($request->filterInputs())
+            ->codEligible()
+            ->where('status', $targetStatus)
+            ->latest()
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values();
+
+        return response()->json([
+            'status' => $targetStatus,
+            'ids' => $ids,
+        ]);
     }
 }

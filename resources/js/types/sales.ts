@@ -118,3 +118,16 @@ export interface PaymentMethodOption {
     name: string;
     code: string;
 }
+
+export type CodActionableStatus = 'pending' | 'delivery_added' | 'delivered';
+
+export interface SelectedCodOrder {
+    id: number;
+    status: string;
+}
+
+export interface SelectableCodCounts {
+    pending: number;
+    delivery_added: number;
+    delivered: number;
+}

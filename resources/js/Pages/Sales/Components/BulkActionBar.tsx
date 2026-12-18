@@ -1,10 +1,10 @@
 import React from 'react';
-import { SalesOrder } from '@/types/sales';
+import { SelectedCodOrder } from '@/types/sales';
 import { Button } from '@/components/ui/button';
 import { Truck, CheckCircle2, DollarSign, X, AlertCircle } from 'lucide-react';
 
 interface BulkActionBarProps {
-    selectedOrders: SalesOrder[];
+    selectedOrders: SelectedCodOrder[];
     onClearSelection: () => void;
     onOpenFulfill: () => void;
     onOpenDeliver: () => void;

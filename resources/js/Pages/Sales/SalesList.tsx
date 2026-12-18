@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import AppLayout from '../../Layouts/AppLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CourierOption, PaymentMethodOption, SalesOrder } from '@/types/sales';
+import { CodActionableStatus, CourierOption, PaymentMethodOption, SalesOrder, SelectableCodCounts, SelectedCodOrder } from '@/types/sales';
 import { PaginatedData } from '@/types/pagination';
 import Pagination from '@/components/Pagination';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
-import { Filter, Check, Lock, MapPin, X } from 'lucide-react';
+import { Filter, Check, Lock, MapPin, X, Loader2 } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 import { useRevalidateOnBack } from '@/hooks/useRevalidateOnBack';
 import BulkFulfillCodModal from './Components/BulkFulfillCodModal';
@@ -27,13 +28,21 @@ interface SalesListFilters {
 
 interface SalesListProps {
     orders: PaginatedData<SalesOrder>;
+    selectable_cod_counts?: SelectableCodCounts;
     couriers?: CourierOption[];
     payment_methods?: PaymentMethodOption[];
     filters?: SalesListFilters;
 }
 
+const COD_STAGE_OPTIONS: Array<{ status: CodActionableStatus; label: string }> = [
+    { status: 'pending', label: 'Pending' },
+    { status: 'delivery_added', label: 'Deli Added' },
+    { status: 'delivered', label: 'Delivered' },
+];
+
 export default function SalesList({
     orders,
+    selectable_cod_counts = { pending: 0, delivery_added: 0, delivered: 0 },
     couriers = [],
     payment_methods: propPaymentMethods,
     filters = { status: '', settlement_status: '', search: '', start_date: '', end_date: '' },
@@ -50,10 +59,12 @@ export default function SalesList({
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     // Bulk action states (COD only)
-    const [selectedOrdersMap, setSelectedOrdersMap] = useState<Record<number, SalesOrder>>({});
+    const [selectedOrdersMap, setSelectedOrdersMap] = useState<Record<number, SelectedCodOrder>>({});
     const selectedOrders = Object.values(selectedOrdersMap);
-    const selectedOrderIds = Object.keys(selectedOrdersMap).map(Number);
+    const selectedOrderIds = selectedOrders.map((order) => order.id);
     const [isSelectMode, setIsSelectMode] = useState(false);
+    const [loadingStage, setLoadingStage] = useState<CodActionableStatus | null>(null);
+    const [selectionError, setSelectionError] = useState<string | null>(null);
     const [isFulfillModalOpen, setIsFulfillModalOpen] = useState(false);
     const [isDeliverDialogOpen, setIsDeliverDialogOpen] = useState(false);
     const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
@@ -75,10 +86,48 @@ export default function SalesList({
         return () => clearTimeout(timer);
     }, [searchVal]);
 
-    useRevalidateOnBack(['orders']);
+    useRevalidateOnBack(['orders', 'selectable_cod_counts']);
+
+    useEffect(() => {
+        setSelectedOrdersMap((prev) => {
+            if (Object.keys(prev).length === 0) return prev;
+
+            const freshById = new Map(orders.data.map((order) => [order.id, order]));
+            let changed = false;
+            const next: Record<number, SelectedCodOrder> = {};
+
+            for (const [idStr, item] of Object.entries(prev)) {
+                const id = Number(idStr);
+                const fresh = freshById.get(id);
+
+                if (!fresh) {
+                    next[id] = item;
+                    continue;
+                }
+
+                const isActionable = Boolean(
+                    fresh.is_cod && ['pending', 'delivery_added', 'delivered'].includes(fresh.status)
+                );
+                if (!isActionable) {
+                    changed = true;
+                    continue;
+                }
+
+                if (fresh.status !== item.status) {
+                    changed = true;
+                    next[id] = { id, status: fresh.status };
+                } else {
+                    next[id] = item;
+                }
+            }
+
+            return changed ? next : prev;
+        });
+    }, [orders.data]);
 
     const handleFilterChange = (status: string, search: string, settlement: string, method: string, start?: Date, end?: Date) => {
         setSelectedOrdersMap({});
+        setSelectionError(null);
         router.get(
             '/sales',
             {
@@ -114,71 +163,39 @@ export default function SalesList({
         setIsFilterOpen(false);
     };
 
-    // Stage-specific COD collections on current page (Pending, Delivery Added, Delivered)
-    const pendingCodOrders = orders.data.filter((o) => Boolean(o.is_cod && o.status === 'pending'));
-    const deliveryAddedCodOrders = orders.data.filter((o) => Boolean(o.is_cod && o.status === 'delivery_added'));
-    const deliveredCodOrders = orders.data.filter((o) => Boolean(o.is_cod && o.status === 'delivered'));
+    const hasAnySelectableCod =
+        selectable_cod_counts.pending > 0 ||
+        selectable_cod_counts.delivery_added > 0 ||
+        selectable_cod_counts.delivered > 0;
 
-    const allPendingSelected =
-        pendingCodOrders.length > 0 &&
-        pendingCodOrders.every((o) => Boolean(selectedOrdersMap[o.id])) &&
-        selectedOrders.every((o) => o.status === 'pending');
+    const selectAllByStage = async (targetStatus: CodActionableStatus) => {
+        if (loadingStage) return;
 
-    const allDeliveryAddedSelected =
-        deliveryAddedCodOrders.length > 0 &&
-        deliveryAddedCodOrders.every((o) => Boolean(selectedOrdersMap[o.id])) &&
-        selectedOrders.every((o) => o.status === 'delivery_added');
+        setLoadingStage(targetStatus);
+        setSelectionError(null);
 
-    const allDeliveredSelected =
-        deliveredCodOrders.length > 0 &&
-        deliveredCodOrders.every((o) => Boolean(selectedOrdersMap[o.id])) &&
-        selectedOrders.every((o) => o.status === 'delivered');
+        try {
+            const response = await axios.get<{ status: CodActionableStatus; ids: number[] }>('/sales/selectable-ids', {
+                params: {
+                    target_status: targetStatus,
+                    status: filters.status || undefined,
+                    search: filters.search || undefined,
+                    settlement_status: filters.settlement_status || undefined,
+                    payment_method: filters.payment_method || undefined,
+                    start_date: filters.start_date || undefined,
+                    end_date: filters.end_date || undefined,
+                },
+            });
 
-    const toggleSelectPending = () => {
-        if (allPendingSelected) {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                pendingCodOrders.forEach(o => delete next[o.id]);
-                return next;
+            const nextMap: Record<number, SelectedCodOrder> = {};
+            response.data.ids.forEach((id) => {
+                nextMap[id] = { id, status: response.data.status };
             });
-        } else {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                pendingCodOrders.forEach(o => { next[o.id] = o; });
-                return next;
-            });
-        }
-    };
-
-    const toggleSelectDeliveryAdded = () => {
-        if (allDeliveryAddedSelected) {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                deliveryAddedCodOrders.forEach(o => delete next[o.id]);
-                return next;
-            });
-        } else {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                deliveryAddedCodOrders.forEach(o => { next[o.id] = o; });
-                return next;
-            });
-        }
-    };
-
-    const toggleSelectDelivered = () => {
-        if (allDeliveredSelected) {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                deliveredCodOrders.forEach(o => delete next[o.id]);
-                return next;
-            });
-        } else {
-            setSelectedOrdersMap((prev) => {
-                const next = { ...prev };
-                deliveredCodOrders.forEach(o => { next[o.id] = o; });
-                return next;
-            });
+            setSelectedOrdersMap(nextMap);
+        } catch {
+            setSelectionError('Failed to load matching orders across pages.');
+        } finally {
+            setLoadingStage(null);
         }
     };
 
@@ -188,7 +205,37 @@ export default function SalesList({
             if (next[order.id]) {
                 delete next[order.id];
             } else {
-                next[order.id] = order;
+                next[order.id] = { id: order.id, status: order.status };
+            }
+            return next;
+        });
+    };
+
+    const advanceSelectionToDeliveryAdded = () => {
+        setSelectedOrdersMap((prev) => {
+            const next: Record<number, SelectedCodOrder> = {};
+            for (const [idStr, item] of Object.entries(prev)) {
+                const id = Number(idStr);
+                if (item.status === 'pending' || item.status === 'delivery_added') {
+                    next[id] = { id, status: 'delivery_added' };
+                } else {
+                    next[id] = item;
+                }
+            }
+            return next;
+        });
+    };
+
+    const advanceSelectionToDelivered = () => {
+        setSelectedOrdersMap((prev) => {
+            const next: Record<number, SelectedCodOrder> = {};
+            for (const [idStr, item] of Object.entries(prev)) {
+                const id = Number(idStr);
+                if (item.status === 'delivery_added') {
+                    next[id] = { id, status: 'delivered' };
+                } else {
+                    next[id] = item;
+                }
             }
             return next;
         });
@@ -196,6 +243,7 @@ export default function SalesList({
 
     const clearSelection = () => {
         setSelectedOrdersMap({});
+        setSelectionError(null);
         setIsSelectMode(false);
     };
 
@@ -528,87 +576,51 @@ export default function SalesList({
             {/* PERSISTENT FLOATING SELECTION DOCK (In Select Mode, No Orders Selected Yet) */}
             {isSelectMode && selectedOrderIds.length === 0 && (
                 <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-lg z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3">
-                    <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-xl rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2">
-                        {(pendingCodOrders.length > 0 || deliveryAddedCodOrders.length > 0 || deliveredCodOrders.length > 0) ? (
-                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
-                                {/* Option 1: Pending */}
-                                <button
-                                    type="button"
-                                    disabled={pendingCodOrders.length === 0}
-                                    onClick={toggleSelectPending}
-                                    className={`h-8 px-2.5 sm:px-3 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all select-none flex items-center gap-1.5 border shrink-0 whitespace-nowrap ${allPendingSelected
-                                            ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white shadow-sm'
-                                            : pendingCodOrders.length > 0
-                                                ? 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
-                                                : 'opacity-40 cursor-not-allowed border-zinc-200 dark:border-zinc-800 text-zinc-400'
-                                        }`}
-                                >
-                                    <div className={`w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${allPendingSelected
-                                            ? 'bg-white text-black dark:bg-black dark:text-white border-transparent'
-                                            : 'border-zinc-300 dark:border-zinc-700 bg-transparent'
-                                        }`}>
-                                        {allPendingSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                    </div>
-                                    <span className="whitespace-nowrap">Pending ({pendingCodOrders.length})</span>
-                                </button>
+                    <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-xl rounded-xl p-2 sm:p-2.5 flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                            {hasAnySelectableCod ? (
+                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
+                                    {COD_STAGE_OPTIONS.map(({ status, label }) => {
+                                        const count = selectable_cod_counts[status];
+                                        const isLoading = loadingStage === status;
+                                        return (
+                                            <button
+                                                key={status}
+                                                type="button"
+                                                disabled={count === 0 || loadingStage !== null}
+                                                onClick={() => selectAllByStage(status)}
+                                                className={`h-8 px-2.5 sm:px-3 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all select-none flex items-center gap-1.5 border shrink-0 whitespace-nowrap ${
+                                                    count > 0
+                                                        ? 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
+                                                        : 'opacity-40 cursor-not-allowed border-zinc-200 dark:border-zinc-800 text-zinc-400'
+                                                }`}
+                                            >
+                                                <div className="w-3.5 h-3.5 rounded-full border border-zinc-300 dark:border-zinc-700 shrink-0 flex items-center justify-center">
+                                                    {isLoading && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
+                                                </div>
+                                                <span className="whitespace-nowrap">{label} ({count})</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <span className="text-xs text-zinc-500 font-medium px-2">Tap orders to select</span>
+                            )}
 
-                                {/* Option 2: Deli Added */}
-                                <button
-                                    type="button"
-                                    disabled={deliveryAddedCodOrders.length === 0}
-                                    onClick={toggleSelectDeliveryAdded}
-                                    className={`h-8 px-2.5 sm:px-3 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all select-none flex items-center gap-1.5 border shrink-0 whitespace-nowrap ${allDeliveryAddedSelected
-                                            ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white shadow-sm'
-                                            : deliveryAddedCodOrders.length > 0
-                                                ? 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
-                                                : 'opacity-40 cursor-not-allowed border-zinc-200 dark:border-zinc-800 text-zinc-400'
-                                        }`}
-                                >
-                                    <div className={`w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${allDeliveryAddedSelected
-                                            ? 'bg-white text-black dark:bg-black dark:text-white border-transparent'
-                                            : 'border-zinc-300 dark:border-zinc-700 bg-transparent'
-                                        }`}>
-                                        {allDeliveryAddedSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                    </div>
-                                    <span className="whitespace-nowrap">Deli Added ({deliveryAddedCodOrders.length})</span>
-                                </button>
-
-                                {/* Option 3: Delivered */}
-                                <button
-                                    type="button"
-                                    disabled={deliveredCodOrders.length === 0}
-                                    onClick={toggleSelectDelivered}
-                                    className={`h-8 px-2.5 sm:px-3 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all select-none flex items-center gap-1.5 border shrink-0 whitespace-nowrap ${allDeliveredSelected
-                                            ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white shadow-sm'
-                                            : deliveredCodOrders.length > 0
-                                                ? 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
-                                                : 'opacity-40 cursor-not-allowed border-zinc-200 dark:border-zinc-800 text-zinc-400'
-                                        }`}
-                                >
-                                    <div className={`w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${allDeliveredSelected
-                                            ? 'bg-white text-black dark:bg-black dark:text-white border-transparent'
-                                            : 'border-zinc-300 dark:border-zinc-700 bg-transparent'
-                                        }`}>
-                                        {allDeliveredSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                    </div>
-                                    <span className="whitespace-nowrap">Delivered ({deliveredCodOrders.length})</span>
-                                </button>
-                            </div>
-                        ) : (
-                            <span className="text-xs text-zinc-500 font-medium px-2">Tap orders to select</span>
+                            <button
+                                type="button"
+                                onClick={clearSelection}
+                                className="h-8 px-3 rounded-lg bg-black text-white dark:bg-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1 shrink-0 transition-colors shadow-sm ml-auto"
+                            >
+                                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                                <span>Done</span>
+                            </button>
+                        </div>
+                        {selectionError && (
+                            <p className="text-[11px] font-medium text-red-600 dark:text-red-400 px-1">
+                                {selectionError}
+                            </p>
                         )}
-
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedOrdersMap({});
-                                setIsSelectMode(false);
-                            }}
-                            className="h-8 px-3 rounded-lg bg-black text-white dark:bg-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1 shrink-0 transition-colors shadow-sm ml-auto"
-                        >
-                            <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Done</span>
-                        </button>
                     </div>
                 </div>
             )}
@@ -616,7 +628,7 @@ export default function SalesList({
             {/* FLOATING ACTION BAR FOR SELECTED COD ORDERS */}
             <BulkActionBar
                 selectedOrders={selectedOrders}
-                onClearSelection={() => setSelectedOrdersMap({})}
+                onClearSelection={clearSelection}
                 onOpenFulfill={() => setIsFulfillModalOpen(true)}
                 onOpenDeliver={() => setIsDeliverDialogOpen(true)}
                 onOpenSettle={() => setIsSettleModalOpen(true)}
@@ -628,14 +640,14 @@ export default function SalesList({
                 onClose={() => setIsFulfillModalOpen(false)}
                 selectedOrderIds={selectedOrderIds}
                 couriers={couriers}
-                onSuccess={clearSelection}
+                onSuccess={advanceSelectionToDeliveryAdded}
             />
 
             <BulkDeliverCodDialog
                 isOpen={isDeliverDialogOpen}
                 onClose={() => setIsDeliverDialogOpen(false)}
                 selectedOrderIds={selectedOrderIds}
-                onSuccess={clearSelection}
+                onSuccess={advanceSelectionToDelivered}
             />
 
             <BulkSettleCodModal

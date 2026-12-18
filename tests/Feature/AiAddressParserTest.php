@@ -46,7 +46,8 @@ class AiAddressParserTest extends TestCase
     public function test_ai_parser_returns_friendly_message_when_no_api_key_configured(): void
     {
         Config::set('services.gemini.api_key', null);
-        Config::set('services.openrouter.api_key', null);
+        Config::set('services.gemini.fallback_api_key', null);
+        Config::set('services.groq.api_key', null);
 
         $shop = Shop::create(['name' => 'Store']);
         $user = User::factory()->create(['shop_id' => $shop->id]);
@@ -103,16 +104,16 @@ class AiAddressParserTest extends TestCase
             ]);
     }
 
-    public function test_ai_parser_falls_back_to_openrouter_on_gemini_timeout(): void
+    public function test_ai_parser_falls_back_to_groq_on_gemini_timeout(): void
     {
         Config::set('services.gemini.api_key', 'test-gemini-key');
-        Config::set('services.openrouter.api_key', 'test-openrouter-key');
+        Config::set('services.groq.api_key', 'test-groq-key');
 
         Http::fake([
             'https://generativelanguage.googleapis.com/*' => function () {
                 throw new ConnectionException('cURL error 28: Operation timed out after 4001 milliseconds with 0 bytes received');
             },
-            'https://openrouter.ai/*' => Http::response([
+            'https://api.groq.com/*' => Http::response([
                 'choices' => [
                     [
                         'message' => [

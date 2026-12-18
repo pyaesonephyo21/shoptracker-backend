@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\BelongsToShop;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -86,6 +87,34 @@ class SalesOrder extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Scope queries to orders eligible for COD bulk actions, matching getIsCodAttribute().
+     */
+    public function scopeCodEligible(Builder $query): Builder
+    {
+        return $query
+            ->where(function (Builder $q): void {
+                $q->whereNull('paid_amount')
+                    ->orWhere('paid_amount', '<=', 0);
+            })
+            ->where(function (Builder $q): void {
+                $q->whereNull('payment_status')
+                    ->orWhereNotIn('payment_status', ['paid', 'partial']);
+            })
+            ->where(function (Builder $q): void {
+                $q->whereNull('courier_id')
+                    ->orWhere(function (Builder $q2): void {
+                        $q2->where(function (Builder $q3): void {
+                            $q3->whereNull('money_collected_by')
+                                ->orWhere('money_collected_by', '!=', 'seller');
+                        })->where(function (Builder $q3): void {
+                            $q3->whereNull('is_deli_prepaid')
+                                ->orWhere('is_deli_prepaid', false);
+                        });
+                    });
+            });
     }
 
     // FIX: Relationship must point to Courier, not Item

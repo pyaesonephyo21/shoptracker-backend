@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -36,12 +37,13 @@ class AiAddressParserService
         }
 
         $systemPrompt = $this->buildAddressSystemPrompt();
+        $compactPrompt = $this->buildAddressSystemPrompt(true);
         $promptText = $this->normalizeBurmeseOrthography(trim($rawText));
         if (empty($promptText) && ! empty($imageBase64)) {
             $promptText = 'Extract customer name, phone number, delivery address, and delivery notes from this photo or screenshot into the structured JSON schema.';
         }
 
-        $result = $this->executeAi($systemPrompt, $promptText, $imageBase64, $imageMimeType);
+        $result = $this->executeAi($systemPrompt, $promptText, $imageBase64, $imageMimeType, $compactPrompt);
         if (! ($result['success'] ?? false)) {
             return $result;
         }
@@ -111,6 +113,7 @@ class AiAddressParserService
         }
 
         $systemPrompt = $this->buildOrderSystemPrompt($candidateVariants);
+        $compactPrompt = $this->buildOrderSystemPrompt($candidateVariants, true);
         $promptText = $this->normalizeBurmeseOrthography(trim($caption));
         if (empty($promptText)) {
             $promptText = 'Extract customer details from the screenshot and match ordered products from the candidates list.';
@@ -118,7 +121,7 @@ class AiAddressParserService
             $promptText = "Order caption: {$promptText}\n\nExtract customer recipient details from the screenshot, and match the ordered products from the caption against the candidates list.";
         }
 
-        $result = $this->executeAi($systemPrompt, $promptText, $imageBase64, $imageMimeType);
+        $result = $this->executeAi($systemPrompt, $promptText, $imageBase64, $imageMimeType, $compactPrompt);
         if (! ($result['success'] ?? false)) {
             return $result;
         }
@@ -128,20 +131,33 @@ class AiAddressParserService
         $normalizedItems = [];
 
         if (is_array($items)) {
+            $validCandidateIds = ! empty($candidateVariants)
+                ? array_flip(array_map(static fn (array $v): int => (int) ($v['id'] ?? 0), $candidateVariants))
+                : [];
+
             foreach ($items as $item) {
                 if (isset($item['product_variant_id'])) {
                     $rawVid = $item['product_variant_id'];
                     $normVid = is_string($rawVid) ? $this->normalizeDigits((string) $rawVid) : $rawVid;
+                    $variantId = (int) $normVid;
+
+                    if ($variantId <= 0 || (! empty($validCandidateIds) && ! isset($validCandidateIds[$variantId]))) {
+                        continue;
+                    }
 
                     $rawQty = $item['quantity'] ?? 1;
                     $normalizedQty = is_string($rawQty) ? $this->normalizeDigits((string) $rawQty) : $rawQty;
 
                     $normalizedItems[] = [
-                        'product_variant_id' => (int) $normVid,
+                        'product_variant_id' => $variantId,
                         'quantity' => max(1, (int) $normalizedQty),
                     ];
                 }
             }
+        }
+
+        if (empty($normalizedItems) && ! empty($candidateVariants) && ! empty(trim($caption))) {
+            $normalizedItems = $this->matchVariantsFromCaption($caption, $candidateVariants);
         }
 
         $paidAmount = 0.0;
@@ -188,7 +204,7 @@ class AiAddressParserService
     }
 
     /**
-     * Shared AI execution pipeline across Gemini models and OpenRouter fallback.
+     * Shared AI execution pipeline across Gemini models and Groq text-only fallback.
      *
      * @return array<string, mixed>
      */
@@ -196,14 +212,19 @@ class AiAddressParserService
         string $systemPrompt,
         string $promptText,
         ?string $imageBase64,
-        ?string $imageMimeType
+        ?string $imageMimeType,
+        ?string $compactSystemPrompt = null
     ): array {
-        $geminiKey = config('services.gemini.api_key');
+        $geminiKeys = array_values(array_unique(array_filter([
+            trim((string) config('services.gemini.api_key', '')),
+            trim((string) config('services.gemini.fallback_api_key', '')),
+        ])));
         $geminiProxy = config('services.gemini.proxy');
         $geminiBaseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com'), '/');
-        $openRouterKey = config('services.openrouter.api_key');
+        $groqKey = trim((string) config('services.groq.api_key', ''));
 
-        if (empty($openRouterKey) && empty($geminiKey)) {
+        $hasImage = ! empty($imageBase64);
+        if (empty($geminiKeys) && (empty($groqKey) || $hasImage)) {
             return [
                 'success' => false,
                 'reason' => 'no_api_key',
@@ -211,43 +232,106 @@ class AiAddressParserService
             ];
         }
 
-        if (! empty($imageBase64)) {
-            if (preg_match('/^data:([^;]+);base64,(.+)$/', $imageBase64, $matches)) {
+        if ($hasImage) {
+            if (preg_match('/^data:([^;]+);base64,(.+)$/', (string) $imageBase64, $matches)) {
                 $imageMimeType = $matches[1];
                 $imageBase64 = $matches[2];
             }
-            $imageBase64 = (string) preg_replace('/\s+/', '', $imageBase64);
+            $imageBase64 = (string) preg_replace('/\s+/', '', (string) $imageBase64);
             $imageMimeType = $imageMimeType ?: 'image/jpeg';
         }
 
-        $content = '';
+        $decoded = null;
         $source = '';
+        $sawNonJsonResponse = false;
 
-        // 1. Try Google Gemini Models
-        if (! empty($geminiKey)) {
-            $geminiModels = [
-                'gemini-3-flash-preview',
-                'gemini-3.5-flash-lite',
-                'gemini-3.1-flash-lite',
-                'gemini-3.8-flash',
-            ];
+        // 1. Try Google Gemini Models (across primary + optional fallback Gemini key)
+        if (! empty($geminiKeys)) {
+            [$decoded, $source, $geminiInvalidJson] = $this->executeGeminiChain(
+                $geminiKeys,
+                is_string($geminiProxy) ? $geminiProxy : null,
+                $geminiBaseUrl,
+                $systemPrompt,
+                $promptText,
+                $imageBase64,
+                $imageMimeType
+            );
+            $sawNonJsonResponse = $sawNonJsonResponse || $geminiInvalidJson;
+        }
 
-            $userParts = [];
-            if (! empty($imageBase64)) {
-                $userParts[] = [
-                    'inlineData' => [
-                        'mimeType' => $imageMimeType,
-                        'data' => $imageBase64,
-                    ],
+        // 2. Tier 2 Fallback: Groq (text-only; skipped for images to prevent Burmese screenshot hallucinations)
+        if ($decoded === null && ! $hasImage && ! empty($groqKey)) {
+            [$decoded, $source, $groqInvalidJson] = $this->executeGroqTextFallback(
+                $groqKey,
+                $compactSystemPrompt ?: $systemPrompt,
+                $promptText
+            );
+            $sawNonJsonResponse = $sawNonJsonResponse || $groqInvalidJson;
+        }
+
+        if ($decoded === null) {
+            if ($sawNonJsonResponse) {
+                return [
+                    'success' => false,
+                    'reason' => 'invalid_json',
+                    'message' => 'AI failed to produce structured JSON data.',
                 ];
             }
-            if (! empty($promptText)) {
-                $userParts[] = ['text' => $promptText];
-            }
 
+            return [
+                'success' => false,
+                'reason' => 'ai_service_unavailable',
+                'message' => 'AI parsing service timed out or was temporarily unavailable. Please try again.',
+            ];
+        }
+
+        return [
+            'success' => true,
+            'source' => $source,
+            'data' => $decoded,
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $geminiKeys
+     * @return array{0: array<string, mixed>|null, 1: string, 2: bool}
+     */
+    private function executeGeminiChain(
+        array $geminiKeys,
+        ?string $geminiProxy,
+        string $geminiBaseUrl,
+        string $systemPrompt,
+        string $promptText,
+        ?string $imageBase64,
+        ?string $imageMimeType
+    ): array {
+        $configuredModels = config('services.gemini.models');
+        $geminiModels = is_array($configuredModels) && ! empty($configuredModels)
+            ? $configuredModels
+            : ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+
+        $timeout = max(5, (int) config('services.ai.timeout', 20));
+        $connectTimeout = max(3, (int) config('services.ai.connect_timeout', 8));
+
+        $userParts = [];
+        if (! empty($imageBase64)) {
+            $userParts[] = [
+                'inlineData' => [
+                    'mimeType' => $imageMimeType,
+                    'data' => $imageBase64,
+                ],
+            ];
+        }
+        if (! empty($promptText)) {
+            $userParts[] = ['text' => $promptText];
+        }
+
+        $sawInvalidJson = false;
+
+        foreach ($geminiKeys as $geminiKey) {
             foreach ($geminiModels as $gModel) {
                 try {
-                    $http = Http::connectTimeout(10)->timeout(45)
+                    $http = Http::connectTimeout($connectTimeout)->timeout($timeout)
                         ->withOptions([
                             'curl' => [
                                 CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
@@ -259,6 +343,15 @@ class AiAddressParserService
 
                     if (! empty($geminiProxy)) {
                         $http->withOptions(['proxy' => $geminiProxy]);
+                    }
+
+                    $generationConfig = [
+                        'temperature' => 0.0,
+                        'responseMimeType' => 'application/json',
+                    ];
+                    $thinkingLevel = $this->resolveThinkingLevel($gModel);
+                    if ($thinkingLevel !== null) {
+                        $generationConfig['thinkingConfig'] = ['thinkingLevel' => $thinkingLevel];
                     }
 
                     $geminiResponse = $http->post("{$geminiBaseUrl}/v1beta/models/{$gModel}:generateContent?key={$geminiKey}", [
@@ -277,18 +370,22 @@ class AiAddressParserService
                             ['category' => 'HARM_CATEGORY_HATE_SPEECH', 'threshold' => 'BLOCK_NONE'],
                             ['category' => 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'threshold' => 'BLOCK_NONE'],
                         ],
-                        'generationConfig' => [
-                            'temperature' => 0.0,
-                            'responseMimeType' => 'application/json',
-                        ],
+                        'generationConfig' => $generationConfig,
                     ]);
 
                     if ($geminiResponse->successful()) {
                         $geminiData = $geminiResponse->json();
                         $content = (string) ($geminiData['candidates'][0]['content']['parts'][0]['text'] ?? '');
                         if (! empty($content)) {
-                            $source = "gemini:{$gModel}";
-                            break;
+                            $decoded = $this->tryDecodeJsonResponse($content);
+                            if ($decoded !== null) {
+                                return [$decoded, "gemini:{$gModel}", false];
+                            }
+
+                            $sawInvalidJson = true;
+                            Log::warning("Gemini model {$gModel} returned invalid JSON in AiAddressParser", ['raw' => $content]);
+
+                            continue;
                         }
                     }
 
@@ -298,105 +395,194 @@ class AiAddressParserService
 
                     $msg = strtolower($e->getMessage());
                     if (str_contains($msg, 'could not resolve host') || str_contains($msg, 'curl error 6')) {
+                        return [null, '', $sawInvalidJson];
+                    }
+                }
+            }
+        }
+
+        return [null, '', $sawInvalidJson];
+    }
+
+    /**
+     * Tier 2 text-only fallback via Groq using a compact prompt that fits within free ITPM limits.
+     *
+     * @return array{0: array<string, mixed>|null, 1: string, 2: bool}
+     */
+    private function executeGroqTextFallback(
+        string $groqKey,
+        string $systemPrompt,
+        string $promptText
+    ): array {
+        $model = (string) config('services.groq.model', 'qwen/qwen3.8-27b');
+        $timeout = max(5, (int) config('services.ai.timeout', 20));
+        $connectTimeout = max(3, (int) config('services.ai.connect_timeout', 8));
+        $sawInvalidJson = false;
+
+        try {
+            $groqResponse = $this->postGroqChat($groqKey, $model, $systemPrompt, $promptText, true, $connectTimeout, $timeout);
+
+            if ($groqResponse->status() === 400) {
+                $groqResponse = $this->postGroqChat($groqKey, $model, $systemPrompt, $promptText, false, $connectTimeout, $timeout);
+            }
+
+            if ($groqResponse->successful()) {
+                $content = (string) ($groqResponse->json('choices.0.message.content') ?? '');
+                if (! empty($content)) {
+                    $decoded = $this->tryDecodeJsonResponse($content);
+                    if ($decoded !== null) {
+                        return [$decoded, "groq:{$model}", false];
+                    }
+
+                    $sawInvalidJson = true;
+                    Log::warning("Groq model {$model} returned invalid JSON in AiAddressParser", ['raw' => $content]);
+
+                    return [null, '', true];
+                }
+            }
+
+            Log::warning("Groq model {$model} failed in AiAddressParser (status: {$groqResponse->status()})");
+        } catch (Throwable $e) {
+            Log::warning("Groq connection error on {$model}: ".$e->getMessage());
+        }
+
+        return [null, '', $sawInvalidJson];
+    }
+
+    private function postGroqChat(
+        string $groqKey,
+        string $model,
+        string $systemPrompt,
+        string $promptText,
+        bool $withJsonMode,
+        int $connectTimeout,
+        int $timeout
+    ): Response {
+        $payload = [
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $promptText],
+            ],
+            'temperature' => 0.0,
+        ];
+
+        if ($withJsonMode) {
+            $payload['response_format'] = ['type' => 'json_object'];
+        }
+
+        return Http::connectTimeout($connectTimeout)->timeout($timeout)
+            ->withOptions([
+                'curl' => [
+                    CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                ],
+            ])
+            ->withHeaders([
+                'Authorization' => "Bearer {$groqKey}",
+                'Content-Type' => 'application/json',
+            ])
+            ->post('https://api.groq.com/openai/v1/chat/completions', $payload);
+    }
+
+    private function resolveThinkingLevel(string $model): ?string
+    {
+        if (str_contains($model, 'gemini-4-') || str_contains($model, 'gemini-3.8-flash')) {
+            return 'low';
+        }
+
+        if (
+            str_contains($model, 'gemini-3-flash-preview')
+            || str_contains($model, 'gemini-3.6-flash')
+            || str_contains($model, 'gemini-3.5-flash-lite')
+            || str_contains($model, 'gemini-3.1-flash-lite')
+        ) {
+            return 'minimal';
+        }
+
+        return null;
+    }
+
+    /**
+     * Strip reasoning blocks / markdown fences and extract a valid associative JSON payload.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function tryDecodeJsonResponse(string $content): ?array
+    {
+        $cleaned = (string) preg_replace('/<think>[\s\S]*?<\/think>/iu', '', trim($content));
+        $cleaned = trim((string) preg_replace('/^```(?:json)?\s*|\s*```$/im', '', $cleaned));
+
+        $decoded = json_decode($cleaned, true);
+        if (is_array($decoded)) {
+            if (array_is_list($decoded) && isset($decoded[0]) && is_array($decoded[0])) {
+                return $decoded[0];
+            }
+
+            if (! array_is_list($decoded)) {
+                return $decoded;
+            }
+        }
+
+        $extracted = $this->extractOutermostJsonObject($cleaned);
+        if ($extracted === null) {
+            return null;
+        }
+
+        $decodedExtracted = json_decode($extracted, true);
+
+        return is_array($decodedExtracted) && ! array_is_list($decodedExtracted) ? $decodedExtracted : null;
+    }
+
+    private function extractOutermostJsonObject(string $text): ?string
+    {
+        $length = strlen($text);
+        $offset = 0;
+
+        while ($offset < $length) {
+            $start = strpos($text, '{', $offset);
+            if ($start === false) {
+                return null;
+            }
+
+            $depth = 0;
+            $inString = false;
+            $escaped = false;
+
+            for ($i = $start; $i < $length; $i++) {
+                $ch = $text[$i];
+
+                if ($inString) {
+                    if ($escaped) {
+                        $escaped = false;
+                    } elseif ($ch === '\\') {
+                        $escaped = true;
+                    } elseif ($ch === '"') {
+                        $inString = false;
+                    }
+
+                    continue;
+                }
+
+                if ($ch === '"') {
+                    $inString = true;
+                } elseif ($ch === '{') {
+                    $depth++;
+                } elseif ($ch === '}') {
+                    $depth--;
+                    if ($depth === 0) {
+                        $candidate = substr($text, $start, $i - $start + 1);
+                        if (is_array(json_decode($candidate, true))) {
+                            return $candidate;
+                        }
                         break;
                     }
                 }
             }
+
+            $offset = $start + 1;
         }
 
-        // 2. Try OpenRouter Fallback Chain
-        if (empty($content) && ! empty($openRouterKey)) {
-            $primaryModel = (string) config('services.openrouter.model', 'nvidia/nemotron-3.5-super-vl:free');
-            $modelChain = array_unique([
-                $primaryModel,
-                'nvidia/nemotron-3.5-super-vl:free',
-                'google/gemma-4-26b-a4b-it:free',
-                'google/gemma-4-31b-it:free',
-            ]);
-
-            $userContent = [];
-            if (! empty($imageBase64)) {
-                if (! empty($promptText)) {
-                    $userContent[] = ['type' => 'text', 'text' => $promptText];
-                }
-                $userContent[] = [
-                    'type' => 'image_url',
-                    'image_url' => [
-                        'url' => "data:{$imageMimeType};base64,{$imageBase64}",
-                    ],
-                ];
-            } else {
-                $userContent = $promptText;
-            }
-
-            foreach ($modelChain as $currentModel) {
-                try {
-                    $orResponse = Http::connectTimeout(10)->timeout(45)
-                        ->withOptions([
-                            'curl' => [
-                                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-                            ],
-                        ])
-                        ->withHeaders([
-                            'Authorization' => "Bearer {$openRouterKey}",
-                            'HTTP-Referer' => config('app.url', 'http://localhost:8088'),
-                            'X-Title' => 'ShopTracker',
-                            'Content-Type' => 'application/json',
-                        ])
-                        ->post('https://openrouter.ai/api/v1/chat/completions', [
-                            'model' => $currentModel,
-                            'messages' => [
-                                ['role' => 'system', 'content' => $systemPrompt],
-                                ['role' => 'user', 'content' => $userContent],
-                            ],
-                            'temperature' => 0.0,
-                        ]);
-
-                    if ($orResponse->successful()) {
-                        $responseData = $orResponse->json();
-                        $content = (string) ($responseData['choices'][0]['message']['content'] ?? '');
-                        if (! empty($content)) {
-                            $source = "openrouter:{$currentModel}";
-                            break;
-                        }
-                    }
-
-                    Log::warning("OpenRouter model {$currentModel} failed (status: {$orResponse->status()})");
-                } catch (Throwable $e) {
-                    Log::warning("OpenRouter connection error on {$currentModel}: ".$e->getMessage());
-                }
-            }
-        }
-
-        if (empty($content)) {
-            return [
-                'success' => false,
-                'reason' => 'ai_service_unavailable',
-                'message' => 'AI parsing service timed out or was temporarily unavailable. Please try again.',
-            ];
-        }
-
-        $jsonStr = trim($content);
-        if (preg_match('/\{[\s\S]*\}/', $jsonStr, $matches)) {
-            $jsonStr = $matches[0];
-        }
-
-        $decoded = json_decode($jsonStr, true);
-        if (! is_array($decoded)) {
-            Log::error('AI parser returned invalid JSON', ['raw' => $content]);
-
-            return [
-                'success' => false,
-                'reason' => 'invalid_json',
-                'message' => 'AI failed to produce structured JSON data.',
-            ];
-        }
-
-        return [
-            'success' => true,
-            'source' => $source,
-            'data' => $decoded,
-        ];
+        return null;
     }
 
     /**
@@ -504,17 +690,17 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
      * အခြား ရန်ကုန်မြို့နယ်များ:
        - ကမာရွတ် (လှည်းတန်း), ဗဟန်း (ရွှေတောင်ကြား, ဆရာစံ), လှိုင် (၁ မှ ၁၆ ရပ်ကွက်), မရမ်းကုန်း (ပါရမီ, သမိုင်း), အင်းစိန်, မင်္ဂလာဒုံ, လှိုင်သာယာ, ရွှေပြည်သာ, သင်္ဃန်းကျွန်း (သုဝဏ္ဏ), သာကေတ, ဒေါပုံ, ရန်ကင်း, သန်လျင်, ဒလ.
    - မန္တလေးမြို့ (Mandalay Grid Cross Streets & Township Auto-Resolution):
-     Mandalay follows a strict perpendicular numbering grid. When a customer provides cross-street coordinates (e.g., '55x24', '42x25', '78x30', '35x78', '၈၄ x ၃၈', '၅၈ x ၇၃', '၁၁၀ x ၆၂'), determine the township from the East-West street number and ALWAYS include the township in the address:
+     Mandalay follows a strict perpendicular numbering grid. ONLY when a customer provides cross-street coordinates WITHOUT naming a township (e.g. '55x24', '42x25', '78x30', '၈၄ x ၃၈', '၅၈ x ၇၃', '၁၁၀ x ၆၂'), infer the township from the East-West street number and add the township while preserving the customer's exact digits and wording:
      * 1st to 26th Street (၁ မှ ၂၆ လမ်း အထိ) -> 'အောင်မြေသာစံ' (Aungmyethazan)
-       - Examples: '55x24' -> 'မန္တလေး၊ အောင်မြေသာစံ၊ ၅၅ x ၂၄ လမ်း', '42x25' -> 'မန္တလေး၊ အောင်မြေသာစံ၊ ၄၂ x ၂၅ လမ်း'.
+       - Examples: '55x24' -> 'မန္တလေး၊ အောင်မြေသာစံ၊ 55x24', '42x25' -> 'မန္တလေး၊ အောင်မြေသာစံ၊ 42x25'.
      * 27th to 35th Street (၂၇ မှ ၃၅ လမ်း အထိ) -> 'ချမ်းအေးသာစံ' (Chanayethazan)
-       - Examples: '78x30' -> 'မန္တလေး၊ ချမ်းအေးသာစံ၊ ၇၈ x ၃၀ လမ်း', '30 x 78' -> 'မန္တလေး၊ ချမ်းအေးသာစံ၊ ၃၀ x ၇၈ လမ်း'.
+       - Examples: '78x30' -> 'မန္တလေး၊ ချမ်းအေးသာစံ၊ 78x30', '30 x 78' -> 'မန္တလေး၊ ချမ်းအေးသာစံ၊ 30 x 78'.
      * 36th to 42nd Street (၃၆ မှ ၄၂ လမ်း အထိ) -> 'မဟာအောင်မြေ' (Mahaaungmye)
-       - Examples: '84x38' -> 'မန္တလေး၊ မဟာအောင်မြေ၊ ၈၄ x ၃၈ လမ်း', '38 x 73' -> 'မန္တလေး၊ မဟာအောင်မြေ၊ ၃၈ x ၇၃ လမ်း'.
+       - Examples: '84x38' -> 'မန္တလေး၊ မဟာအောင်မြေ၊ 84x38'.
      * 43rd to 73rd Street (၄၃ မှ ၇၃ လမ်း အထိ) -> 'ချမ်းမြသာစည်' (Chanmyathazi)
-       - Examples: '58x73' -> 'မန္တလေး၊ ချမ်းမြသာစည်၊ ၅၈ x ၇၃ လမ်း', '62 x 70' -> 'မန္တလေး၊ ချမ်းမြသာစည်၊ ၆၂ x ၇၀ လမ်း'.
+       - Examples: '58x73' -> 'မန္တလေး၊ ချမ်းမြသာစည်၊ 58x73'.
      * 74th Street and above (၇၄ လမ်း နှင့် အထက်) -> 'ပြည်ကြီးတံခွန်' (Pyigyidagun)
-       - Examples: '110x62' -> 'မန္တလေး၊ ပြည်ကြီးတံခွန်၊ ၁၁၀ x ၆၂ လမ်း', 'စက်မှု (၁)' -> 'မန္တလေး၊ ပြည်ကြီးတံခွန်'.
+       - Examples: '110x62' -> 'မန္တလေး၊ ပြည်ကြီးတံခွန်၊ 110x62', 'စက်မှု (၁)' -> 'မန္တလေး၊ ပြည်ကြီးတံခွန်'.
    - နေပြည်တော် (Naypyidaw):
      * ဇမ္ဗူသီရိ, ဒက္ခိဏသီရိ, ပုဗ္ဗသီရိ, ဥတ္တရသီရိ, ဇေယျာသီရိ, ပျဉ်းမနား, လယ်ဝေး, တပ်ကုန်း.
    - နယ်မြို့ကြီးများနှင့် မြို့တော်များ (Regional Capitals & Hubs):
@@ -527,16 +713,14 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
    - အဝေးပြေးကားဂိတ်များ (Bus Terminals):
      * အောင်မင်္ဂလာ အဝေးပြေးဂိတ်, ဒဂုံဧရာ အဝေးပြေးဂိတ်.
 
-5. Delivery Address Formatting & Delimiter Standardization (DELIVERY APP CONVENTIONS):
-   In Myanmar e-commerce logistics, delivery apps (Ninja Van, BeeXprss, Royal Express) have only ONE phone number field and print the Address field on the parcel's waybill sticker:
+5. Verbatim Address Preservation & Delivery App Conventions (CRITICAL):
    - Primary Phone Number:
      Put the single primary phone in "customer_phone" (e.g. "09266712266").
-   - Address Delimiters by Language (CRITICAL):
-     * If the address is in Burmese, ALWAYS use the Myanmar comma '၊ ' (U+104A followed by space) between address components:
-       Example: "အမှတ် ၄၆၊ ခ ၃ လမ်း၊ အင်းစိန်၊ ရန်ကုန်" or "ရန်ကုန်၊ အင်းစိန်၊ ခ ၃ လမ်း၊ အမှတ် ၄၆".
-       NEVER use English commas ',' for Burmese addresses!
-     * If the address is in English, use English commas ', ':
-       Example: "No. 46, Kha 3rd Street, Insein, Yangon".
+   - VERBATIM AS-SEEN RULE (DO NOT REWRITE, REORDER, OR TRANSLITERATE DIGITS):
+     * Output the address EXACTLY as seen/written in the input: preserve the customer's exact word order (e.g., keep Street -> Township -> City or City -> Township -> Street exactly as written—NEVER rearrange components).
+     * Preserve exact numeral script: keep English digits as English digits (e.g. "55x24", "No. 46", "19") and Burmese digits as Burmese digits (e.g. "၄၆", "၁၉"). NEVER convert English digits to Burmese numerals or Burmese numerals to English digits!
+     * Preserve original phrasing and punctuation: NEVER insert extra '၊' or ',' between words where the customer did not write a separator or newline. Keep existing separators untouched (using '၊ ' when normalizing commas in Burmese addresses, or ', ' in English).
+     * ONLY add an inferred township if the township is missing from the address (most notably Mandalay cross-streets like '55x24', '42x25') while keeping the customer's original street text and numbers untouched.
    - Secondary / Additional Phone Numbers:
      If the customer has more than one phone number, append secondary phone numbers to the END of "address" inside parentheses: e.g. "(09776573573)".
    - Courier / Delivery Rider Instructions:
@@ -552,9 +736,22 @@ CRITICAL OCR & GEOGRAPHY ACCURACY GUIDELINES FOR BURMESE SCRIPT:
 PROMPT;
     }
 
-    private function buildAddressSystemPrompt(): string
+    private function buildCompactInstructions(): string
     {
-        $base = $this->buildBaseOcrInstructions();
+        return <<<'PROMPT'
+Parse Myanmar e-commerce buyer details from the message into JSON. Ignore seller replies ("မင်မင် deli...", "deli အပ်ပြီး...", "ဟုတ်ကဲ့ပါ").
+
+RULES:
+1. Name: Extract recipient name; fix common Burmese misspellings (ကြယ်စင်/ကြယ်စင်မိုးဦး, preserve ကို/မ/မောင်/ဒေါ်/ဦး), strip greetings.
+2. Address Verbatim: Preserve exact order, wording, and digit script as written (never convert English digits like 55x24 / No. 4 to Burmese or vice versa, and do not insert extra ၊ where none existed). Keep street numbers (ဘုမ္မာ ၁၃ လမ်း) and full house numbers. Canonical fixes: င်္ဟသာကုန်း/ဟံသာကုန်း->ဟင်္သာကုန်း, အရုံးကုန်း->အရိုးကုန်း, ခညလမ်း->ခ ၃ လမ်း, do not split ခွါညို(၁)လမ်း.
+3. Missing Mandalay Township: ONLY if cross-street coordinates lack a township, add township (1-26->အောင်မြေသာစံ, 27-35->ချမ်းအေးသာစံ, 36-42->မဟာအောင်မြေ, 43-73->ချမ်းမြသာစည်, 74+->ပြည်ကြီးတံခွန်) keeping digits as seen.
+4. Phone & Notes: Primary phone -> "customer_phone"; extra phones -> end of address in (). Rider constraints (call before deliver, မပို့ခင်ဖုန်းဆက်ပါ, day/time, bus gate) -> end of address in () or delivery_notes; internal/balance remarks (add after 2 weeks, 4000 remains) -> "delivery_notes".
+PROMPT;
+    }
+
+    private function buildAddressSystemPrompt(bool $compact = false): string
+    {
+        $base = $compact ? $this->buildCompactInstructions() : $this->buildBaseOcrInstructions();
 
         return <<<PROMPT
 {$base}
@@ -573,24 +770,24 @@ PROMPT;
     /**
      * @param  array<int, array<string, mixed>>  $candidateVariants
      */
-    private function buildOrderSystemPrompt(array $candidateVariants): string
+    private function buildOrderSystemPrompt(array $candidateVariants, bool $compact = false): string
     {
-        $base = $this->buildBaseOcrInstructions();
-        $variantsJson = json_encode($candidateVariants, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        $base = $compact ? $this->buildCompactInstructions() : $this->buildBaseOcrInstructions();
+        $variantsText = $this->formatCandidateVariantsForPrompt($candidateVariants);
 
         return <<<PROMPT
 {$base}
 
 You are also provided with:
 1. An order caption or text written by the sales team (e.g. "Infinity Silver 1 prepaid - 12000" or "Cotton T-shirt Red M 2").
-2. A JSON list of active product variants available in the shop:
-{$variantsJson}
+2. Active product variants available in the shop (format: #<id>: <Product Name> | SKU: <sku> | <attributes>):
+{$variantsText}
 
 Additional Order Processing Goals:
 4. Match the ordered product(s) and variant(s):
-   - Read the sales team's caption and match against the provided candidate product variants list.
+   - Read the sales team's caption and match against the active product variants list above.
    - Compare product name, variant SKU, and variant attributes (e.g. color, size).
-   - Extract the exact candidate "id" as "product_variant_id", and the ordered "quantity" (integer >= 1, defaults to 1).
+   - Extract the exact integer #<id> as "product_variant_id", and the ordered "quantity" (integer >= 1, defaults to 1).
    - If multiple products are mentioned, include each matched product in the "items" list.
    - If a product cannot be confidently matched to the candidates list, omit it from the items list.
 
@@ -813,24 +1010,22 @@ PROMPT;
         // Fix common OCR typo: [Letter]ညလမ်း -> [Letter] ၃ လမ်း (e.g. ခညလမ်း -> ခ ၃ လမ်း)
         $address = (string) preg_replace('/([က-အ])\s*ည\s*လမ်း/u', '$1 ၃ လမ်း', $address);
 
-        // Automatically resolve Mandalay township if cross streets are given without a township
-        $address = $this->resolveMandalayTownship($address);
-
-        // Language-based delimiter normalization:
+        // Normalize delimiters based on original address language before inserting any Burmese township prefix
         $isBurmese = (bool) preg_match('/[\x{1000}-\x{109F}]/u', $address);
         if ($isBurmese) {
-            // For Burmese addresses, convert all delimiters to Myanmar comma (၊ )
             $address = (string) preg_replace('/[,၊]+/u', '၊', $address);
             $address = (string) preg_replace('/\s*၊\s*/u', '၊ ', $address);
             $address = (string) preg_replace('/\s*၊\s*(\([^\)]+\))/u', ' $1', $address);
             $address = (string) preg_replace('/[\s၊,]+$/u', '', $address);
         } else {
-            // For English addresses, enforce English comma (, )
             $address = (string) preg_replace('/[,၊]+/u', ',', $address);
             $address = (string) preg_replace('/\s*,\s*/u', ', ', $address);
             $address = (string) preg_replace('/\s*,\s*(\([^\)]+\))/u', ' $1', $address);
             $address = (string) preg_replace('/[\s,]+$/u', '', $address);
         }
+
+        // Automatically resolve Mandalay township if cross streets are given without a township
+        $address = $this->resolveMandalayTownship($address);
 
         $address = (string) preg_replace('/\s+/', ' ', trim($address));
         $deliveryNotes = implode(', ', $internalNotes);
@@ -859,8 +1054,19 @@ PROMPT;
             }
         }
 
+        $hasMandalayKeyword = (bool) preg_match('/(?:မန္တလေး|Mandalay)/iu', $address);
+
+        $knownNonMandalayLocations = 'ရန်ကုန်|Yangon|နေပြည်တော်|Naypyitaw|တောင်ကြီး|Taunggyi|ပဲခူး|Bago|အင်းစိန်|မြောက်ဥက္ကလာပ|တောင်ဥက္ကလာပ|သာကေတ|တာမွေ|စမ်းချောင်း|လှိုင်|မရမ်းကုန်း|ဗဟန်း|ကမာရွတ်|သင်္ဃန်းကျွန်း|မြောက်ဒဂုံ|တောင်ဒဂုံ|အရှေ့ဒဂုံ|ဒဂုံ|မင်္ဂလာဒုံ|လှိုင်သာယာ|ရွှေပြည်သာ|မော်လမြိုင်|ပြည်|တောင်ငူ|ပုသိမ်|မုံရွာ|စစ်ကိုင်း|မကွေး';
+        if (! $hasMandalayKeyword && preg_match('/(?:'.$knownNonMandalayLocations.')/iu', $address)) {
+            return $address;
+        }
+
         $norm = $this->normalizeDigits($address);
-        if (! preg_match('/(\d{1,3})\s*(?:[xX*×\/]|လမ်း?\s*(?:x|နှင့်|နဲ့)\s*လမ်း?|\s+နှင့်\s+|\s+နဲ့\s+|\s*ကြား\s*|\s*ထောင့်\s*)\s*(\d{1,3})/u', $norm, $matches)) {
+        $gridSeparator = $hasMandalayKeyword
+            ? '(?:[xX*×\/]|လမ်း?\s*(?:x|နှင့်|နဲ့)\s*လမ်း?|\s+နှင့်\s+|\s+နဲ့\s+|\s*ကြား\s*|\s*ထောင့်\s*)'
+            : '(?:[xX*×]|လမ်း?\s*(?:x|နှင့်|နဲ့)\s*လမ်း?|\s+နှင့်\s+|\s+နဲ့\s+|\s*ကြား\s*|\s*ထောင့်\s*)';
+
+        if (! preg_match('/(\d{1,3})\s*'.$gridSeparator.'\s*(\d{1,3})/u', $norm, $matches)) {
             return $address;
         }
 
@@ -886,8 +1092,7 @@ PROMPT;
             return $address;
         }
 
-        $hasMandalay = preg_match('/(?:မန္တလေး|Mandalay)/iu', $address);
-        if ($hasMandalay) {
+        if ($hasMandalayKeyword) {
             $clean = (string) preg_replace('/^(?:မန္တလေး|Mandalay)\s*(?:[၊,]\s*)?/u', '', $address);
             $clean = (string) preg_replace('/[,၊\s]*(?:မန္တလေး|Mandalay)\s*(?:[၊,]\s*)?/u', '', $clean);
             $clean = (string) preg_replace('/^[\s,၊]+/u', '', $clean);
@@ -896,10 +1101,143 @@ PROMPT;
             return "မန္တလေး၊ {$township}၊ {$clean}";
         }
 
-        if (preg_match('/(?:ရန်ကုန်|Yangon|နေပြည်တော်|Naypyitaw|တောင်ကြီး|Taunggyi|ပဲခူး|Bago)/iu', $address)) {
-            return $address;
+        return "မန္တလေး၊ {$township}၊ {$address}";
+    }
+
+    /**
+     * Compactly format active variants for prompts to keep token usage small for fallback models.
+     *
+     * @param  array<int, array<string, mixed>>  $candidateVariants
+     */
+    private function formatCandidateVariantsForPrompt(array $candidateVariants): string
+    {
+        if (empty($candidateVariants)) {
+            return '(none)';
         }
 
-        return "မန္တလေး၊ {$township}၊ {$address}";
+        $lines = [];
+        foreach ($candidateVariants as $variant) {
+            $id = (int) ($variant['id'] ?? 0);
+            $name = trim((string) ($variant['product_name'] ?? ''));
+            $sku = trim((string) ($variant['variant_sku'] ?? ''));
+            $attrs = $variant['attributes'] ?? [];
+            $attrText = '';
+            if (is_array($attrs) && ! empty($attrs)) {
+                $attrText = ' | '.json_encode($attrs, JSON_UNESCAPED_UNICODE);
+            }
+            $skuText = $sku !== '' ? " | SKU: {$sku}" : '';
+            $lines[] = "#{$id}: {$name}{$skuText}{$attrText}";
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Deterministic fallback variant matcher from order caption when fallback AI omits items.
+     *
+     * @param  array<int, array<string, mixed>>  $candidateVariants
+     * @return array<int, array{product_variant_id: int, quantity: int}>
+     */
+    public function matchVariantsFromCaption(string $caption, array $candidateVariants): array
+    {
+        if (empty($candidateVariants) || trim($caption) === '') {
+            return [];
+        }
+
+        $cleanedCaption = $this->normalizeDigits($caption);
+        $cleanedCaption = (string) preg_replace(
+            '/\b(?:prepaid|paid|advance|deposit|cod|kpay|wave|cash)\b\s*[-:=]?\s*\d+(?:\.\d+)?\s*(?:k|ks|kyats?)?/iu',
+            ' ',
+            $cleanedCaption
+        );
+        $cleanedCaption = (string) preg_replace(
+            '/\d+(?:\.\d+)?\s*(?:k|ks|kyats?|ကျပ်)\s*[-:=]?\s*(?:prepaid|paid|advance|deposit|စရန်ငွေ|စရန်|ကြိုလွှဲ|ငွေကြိုလွှဲ|ငွေလွှဲ|ကြိုရှင်း|ရှင်းပြီး)/iu',
+            ' ',
+            $cleanedCaption
+        );
+        $cleanedCaption = (string) preg_replace(
+            '/(?:စရန်ငွေ|စရန်|ကြိုလွှဲ|ငွေကြိုလွှဲ|ငွေလွှဲ|ကြိုရှင်း|ရှင်းပြီး)\s*[-:=]?\s*\d+(?:\.\d+)?\s*(?:k|ks|kyats?|ကျပ်)?/iu',
+            ' ',
+            $cleanedCaption
+        );
+
+        $segments = preg_split('/[\r\n,+&]+/u', $cleanedCaption) ?: [$cleanedCaption];
+        $matched = [];
+
+        foreach ($segments as $segment) {
+            $segment = trim((string) $segment);
+            if ($segment === '') {
+                continue;
+            }
+
+            $qty = 1;
+            $searchSegment = $segment;
+            if (preg_match('/(?:^|\s)(?:x\s*)?(\d+)\s*(?:pcs?|pc|x|ခု|ထည်|ဘူး|ဗူး|ချောင်း|ကဒ်|စုံ)?\s*$/iu', $searchSegment, $m)) {
+                $qty = max(1, (int) $m[1]);
+                $searchSegment = trim(substr($searchSegment, 0, -strlen($m[0])));
+            } elseif (preg_match('/^(\d+)\s*(?:x\s*|\*\s*|pcs?\s+|ခု\s+|ထည်\s+)?(.+)$/iu', $searchSegment, $m)) {
+                $qty = max(1, (int) $m[1]);
+                $searchSegment = trim($m[2]);
+            }
+
+            $tokens = array_values(array_filter(
+                preg_split('/[\s\-_\/\(\)]+/u', mb_strtolower($searchSegment)) ?: [],
+                static fn (string $t): bool => mb_strlen($t) >= 2
+            ));
+
+            if (empty($tokens)) {
+                continue;
+            }
+
+            $bestId = null;
+            $bestScore = 0;
+
+            foreach ($candidateVariants as $variant) {
+                $id = (int) ($variant['id'] ?? 0);
+                if ($id <= 0) {
+                    continue;
+                }
+
+                $haystackParts = [
+                    (string) ($variant['product_name'] ?? ''),
+                    (string) ($variant['variant_sku'] ?? ''),
+                ];
+                if (is_array($variant['attributes'] ?? null)) {
+                    foreach ($variant['attributes'] as $k => $v) {
+                        $haystackParts[] = (string) $k;
+                        $haystackParts[] = (string) $v;
+                    }
+                }
+                $haystack = mb_strtolower(implode(' ', $haystackParts));
+                $skuLower = mb_strtolower(trim((string) ($variant['variant_sku'] ?? '')));
+
+                $score = 0;
+                if ($skuLower !== '' && str_contains(mb_strtolower($searchSegment), $skuLower)) {
+                    $score += 100;
+                }
+
+                $matchedTokens = 0;
+                foreach ($tokens as $token) {
+                    if (str_contains($haystack, $token)) {
+                        $matchedTokens++;
+                        $score += 10 + mb_strlen($token);
+                    }
+                }
+
+                if ($matchedTokens > 0 && $score > $bestScore) {
+                    $bestScore = $score;
+                    $bestId = $id;
+                }
+            }
+
+            if ($bestId !== null && $bestScore >= 12) {
+                $matched[] = [
+                    'product_variant_id' => $bestId,
+                    'quantity' => $qty,
+                ];
+            }
+        }
+
+        return $matched;
     }
 }

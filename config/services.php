@@ -35,15 +35,25 @@ return [
         ],
     ],
 
-    'openrouter' => [
-        'api_key' => env('OPENROUTER_API_KEY'),
-        'model' => env('OPENROUTER_MODEL', 'nvidia/nemotron-3.5-super-vl:free'),
+    'groq' => [
+        'api_key' => env('GROQ_API_KEY'),
+        'model' => env('GROQ_MODEL', 'qwen/qwen3.8-27b'),
     ],
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
+        'fallback_api_key' => env('GEMINI_FALLBACK_API_KEY'),
         'proxy' => env('GEMINI_PROXY_URL'),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
+        'models' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'GEMINI_MODELS',
+            'gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash'
+        ))))),
+    ],
+
+    'ai' => [
+        'timeout' => (int) env('AI_REQUEST_TIMEOUT', 20),
+        'connect_timeout' => (int) env('AI_CONNECT_TIMEOUT', 8),
     ],
 
     'telegram' => [

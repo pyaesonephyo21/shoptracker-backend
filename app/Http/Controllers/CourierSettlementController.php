@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\Courier;
@@ -7,6 +9,7 @@ use App\Models\PaymentMethod;
 use App\Models\SalesOrder;
 use App\Services\SalesOrderService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CourierSettlementController extends Controller
@@ -60,9 +63,15 @@ class CourierSettlementController extends Controller
     public function process(Request $request)
     {
         $validated = $request->validate([
-            'order_ids' => 'required|array|min:1',
-            'order_ids.*' => 'exists:sales_orders,id',
-            'payment_method' => 'required|string',
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => [
+                'required',
+                'integer',
+                Rule::exists('sales_orders', 'id')->where(function ($query) use ($request): void {
+                    $query->where('shop_id', $request->user()->shop_id);
+                }),
+            ],
+            'payment_method' => ['required', 'string'],
         ]);
 
         $this->salesOrderService->batchSettle($validated['order_ids'], $validated['payment_method']);

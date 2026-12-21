@@ -124,10 +124,54 @@ export type CodActionableStatus = 'pending' | 'delivery_added' | 'delivered';
 export interface SelectedCodOrder {
     id: number;
     status: string;
+    order_number?: number;
+    customer_name?: string | null;
+    subtotal?: number;
+    grand_total?: number;
 }
 
 export interface SelectableCodCounts {
     pending: number;
     delivery_added: number;
     delivered: number;
+}
+
+export interface StatementMatchedOrder {
+    id: number;
+    order_number: number;
+    customer_name: string;
+    status: string;
+    subtotal: number;
+    grand_total: number;
+    date: string;
+}
+
+export interface StatementMatchRow {
+    row_key: string;
+    source_file: string;
+    tracking_number: string;
+    receiver_name: string;
+    receiver_city: string;
+    collection_amount: number;
+    picked_up_date: string;
+    match_status: 'matched' | 'ambiguous' | 'unmatched';
+    matched_order: StatementMatchedOrder | null;
+    candidates: StatementMatchedOrder[];
+}
+
+export interface StatementMatchSummary {
+    total_rows: number;
+    matched_count: number;
+    ambiguous_count: number;
+    unmatched_count: number;
+    statement_total: number;
+    matched_total: number;
+}
+
+export interface StatementMatchResponse {
+    success: boolean;
+    message?: string;
+    file_errors?: string[];
+    summary: StatementMatchSummary;
+    rows: StatementMatchRow[];
 }

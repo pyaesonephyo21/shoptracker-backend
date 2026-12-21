@@ -7,6 +7,7 @@ use App\Http\Requests\BulkDeliverCodRequest;
 use App\Http\Requests\BulkFulfillCodRequest;
 use App\Http\Requests\BulkSettleCodRequest;
 use App\Http\Requests\FulfillSalesOrderRequest;
+use App\Http\Requests\MatchCourierStatementRequest;
 use App\Http\Requests\SelectableCodOrderIdsRequest;
 use App\Http\Requests\StoreSalesOrderRequest;
 use App\Http\Requests\UpdateSalesOrderRequest;
@@ -14,6 +15,7 @@ use App\Models\Courier;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\SalesOrder;
+use App\Services\CourierStatementMatcherService;
 use App\Services\SalesOrderService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -68,6 +70,7 @@ class SalesOrderController extends Controller
                 ],
                 'financials' => [
                     'payment_status' => $order->payment_status,
+                    'subtotal' => (float) $order->subtotal,
                     'paid_amount' => $order->paid_amount,
                     'grand_total' => $order->customer_grand_total,
                     'balance' => $order->balance,
@@ -374,18 +377,34 @@ class SalesOrderController extends Controller
     {
         $targetStatus = (string) $request->validated('target_status');
 
-        $ids = SalesOrder::query()
+        $orders = SalesOrder::query()
             ->filter($request->filterInputs())
             ->codEligible()
             ->where('status', $targetStatus)
             ->latest()
-            ->pluck('id')
-            ->map(static fn ($id): int => (int) $id)
-            ->values();
+            ->get(['id', 'order_number', 'customer_name', 'status', 'subtotal', 'customer_grand_total']);
 
         return response()->json([
             'status' => $targetStatus,
-            'ids' => $ids,
+            'ids' => $orders->pluck('id')->map(static fn ($id): int => (int) $id)->values(),
+            'orders' => $orders->map(static fn (SalesOrder $order): array => [
+                'id' => (int) $order->id,
+                'order_number' => (int) ($order->order_number ?? $order->id),
+                'customer_name' => (string) ($order->customer_name ?? ''),
+                'status' => (string) $order->status,
+                'subtotal' => (float) $order->subtotal,
+                'grand_total' => (float) $order->customer_grand_total,
+            ])->values(),
         ]);
+    }
+
+    public function matchStatement(MatchCourierStatementRequest $request, CourierStatementMatcherService $matcher): JsonResponse
+    {
+        $result = $matcher->matchFiles(
+            $request->file('files', []),
+            (int) $request->user()->shop_id
+        );
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
     }
 }

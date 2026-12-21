@@ -1,11 +1,12 @@
 import React from 'react';
 import { SelectedCodOrder } from '@/types/sales';
 import { Button } from '@/components/ui/button';
-import { Truck, CheckCircle2, DollarSign, X, AlertCircle } from 'lucide-react';
+import { Truck, CheckCircle2, DollarSign, X, AlertCircle, List } from 'lucide-react';
 
 interface BulkActionBarProps {
     selectedOrders: SelectedCodOrder[];
     onClearSelection: () => void;
+    onOpenPreview: () => void;
     onOpenFulfill: () => void;
     onOpenDeliver: () => void;
     onOpenSettle: () => void;
@@ -14,6 +15,7 @@ interface BulkActionBarProps {
 export default function BulkActionBar({
     selectedOrders,
     onClearSelection,
+    onOpenPreview,
     onOpenFulfill,
     onOpenDeliver,
     onOpenSettle,
@@ -21,6 +23,8 @@ export default function BulkActionBar({
     if (selectedOrders.length === 0) return null;
 
     const count = selectedOrders.length;
+    const totalSubtotal = selectedOrders.reduce((sum, o) => sum + Number(o.subtotal ?? 0), 0);
+    const hasSubtotal = selectedOrders.some((o) => o.subtotal !== undefined);
     const statuses = Array.from(new Set(selectedOrders.map((o) => o.status)));
 
     // Determine viable actions
@@ -33,21 +37,38 @@ export default function BulkActionBar({
         <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-lg z-45 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3">
             <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-xl rounded-xl p-2.5 sm:p-3 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800/80 pb-2">
-                    <div className="flex items-center gap-2">
-                        <span className="flex h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-                        <span className="text-xs font-black text-black dark:text-white uppercase tracking-wider">
-                            {count} COD Selected
-                        </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                        <span className="flex h-2 w-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
+                        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 min-w-0">
+                            <span className="text-xs font-black text-black dark:text-white uppercase tracking-wider whitespace-nowrap">
+                                {count} COD Selected
+                            </span>
+                            {hasSubtotal && (
+                                <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                                    • {totalSubtotal.toLocaleString()} MMK
+                                </span>
+                            )}
+                        </div>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={onClearSelection}
-                        className="h-6 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-black dark:hover:text-white flex items-center gap-1 transition-colors rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    >
-                        <X className="w-3 h-3" />
-                        <span>Clear</span>
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={onOpenPreview}
+                            className="h-6 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200 hover:text-black dark:hover:text-white flex items-center gap-1 transition-colors rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                        >
+                            <List className="w-3 h-3" />
+                            <span>Preview</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={onClearSelection}
+                            className="h-6 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-black dark:hover:text-white flex items-center gap-1 transition-colors rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                            <X className="w-3 h-3" />
+                            <span>Clear</span>
+                        </button>
+                    </div>
                 </div>
 
                 {isMixedIncompatible ? (

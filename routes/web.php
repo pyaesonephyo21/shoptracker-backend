@@ -75,6 +75,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/sales', [SalesOrderController::class, 'index'])->name('sales.index');
     Route::get('/sales/export', [SalesOrderController::class, 'export'])->name('sales.export');
     Route::get('/sales/selectable-ids', [SalesOrderController::class, 'selectableIds'])->name('sales.selectable-ids');
+    Route::post('/sales/match-statement', [SalesOrderController::class, 'matchStatement'])->name('sales.match-statement');
     Route::get('/sales/create', [SalesOrderController::class, 'create'])->name('sales.create');
     Route::post('/sales', [SalesOrderController::class, 'store'])->name('sales.store');
     Route::post('/sales/bulk-fulfill', [SalesOrderController::class, 'bulkFulfill'])->name('sales.bulk-fulfill');

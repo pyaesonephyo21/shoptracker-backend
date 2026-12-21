@@ -204,6 +204,20 @@ class AiAddressParserService
     }
 
     /**
+     * Extract structured JSON from a media attachment (e.g. courier statement PDF) using the shared Gemini pipeline.
+     *
+     * @return array<string, mixed>
+     */
+    public function extractJsonFromMedia(
+        string $systemPrompt,
+        string $promptText,
+        string $base64,
+        string $mimeType
+    ): array {
+        return $this->executeAi($systemPrompt, $promptText, $base64, $mimeType);
+    }
+
+    /**
      * Shared AI execution pipeline across Gemini models and Groq text-only fallback.
      *
      * @return array<string, mixed>

@@ -10,6 +10,8 @@ use Illuminate\Support\Collection;
 
 class CourierStatementMatcherService
 {
+    private const HANDLING_FEE_MMK = 500.0;
+
     public function __construct(
         private readonly AiAddressParserService $aiParser
     ) {}
@@ -158,7 +160,8 @@ class CourierStatementMatcherService
                             $candidate['normalized_name'] === $rowNormName
                             || ($rowStrippedName !== '' && $candidate['stripped_name'] === $rowStrippedName)
                         ),
-                        'exact_subtotal' => abs($candidate['subtotal'] - $rowAmount) < 0.01,
+                        'exact_subtotal' => $this->isExpectedSubtotal($rowAmount, $candidate['subtotal']),
+                        'handling_fee_applied' => $this->isHandlingFeeSubtotal($rowAmount, $candidate['subtotal']),
                         'order' => $candidate,
                     ];
                 }
@@ -180,17 +183,19 @@ class CourierStatementMatcherService
             ));
 
             if (count($strongAvailable) === 1) {
-                $picked = $strongAvailable[0]['order'];
-                $assignedOrderIds[$picked['id']] = true;
+                $picked = $strongAvailable[0];
+                $assignedOrderIds[$picked['order']['id']] = true;
                 $resolved[$index] = [
                     'match_status' => 'matched',
-                    'matched_order' => $this->formatOrderPayload($picked),
+                    'amount_matches' => true,
+                    'handling_fee_applied' => (bool) $picked['handling_fee_applied'],
+                    'matched_order' => $this->formatOrderPayload($picked['order']),
                     'candidates' => $this->formatCandidateList($eval['candidates']),
                 ];
             }
         }
 
-        // Pass 2: Handle remaining rows (partial/name-only matches, ambiguous ties, unmatched)
+        // Pass 2: Claim unique exact-name matches even if subtotal differs (e.g. packaging/fee delta), then handle ties/unmatched
         foreach ($rowEvaluations as $index => $eval) {
             if (isset($resolved[$index])) {
                 continue;
@@ -204,6 +209,7 @@ class CourierStatementMatcherService
             if (empty($available)) {
                 $resolved[$index] = [
                     'match_status' => 'unmatched',
+                    'amount_matches' => false,
                     'matched_order' => null,
                     'candidates' => $this->formatCandidateList($eval['candidates']),
                 ];
@@ -211,29 +217,49 @@ class CourierStatementMatcherService
                 continue;
             }
 
+            $exactNameAvailable = array_values(array_filter(
+                $available,
+                static fn(array $c): bool => $c['exact_name']
+            ));
+
             $top = $available[0];
             $topTies = array_values(array_filter(
                 $available,
                 static fn(array $c): bool => $c['score'] === $top['score']
             ));
 
-            if ($top['exact_name'] && $top['exact_subtotal']) {
-                // Multiple orders share the same exact name + subtotal -> let user pick
+            if ($top['exact_name'] && $top['exact_subtotal'] && count($topTies) > 1) {
                 $resolved[$index] = [
                     'match_status' => 'ambiguous',
+                    'amount_matches' => false,
+                    'handling_fee_applied' => false,
                     'matched_order' => null,
+                    'candidates' => $this->formatCandidateList($available),
+                ];
+            } elseif (count($exactNameAvailable) === 1) {
+                $picked = $exactNameAvailable[0];
+                $assignedOrderIds[$picked['order']['id']] = true;
+                $resolved[$index] = [
+                    'match_status' => 'matched',
+                    'amount_matches' => (bool) $picked['exact_subtotal'],
+                    'handling_fee_applied' => (bool) $picked['handling_fee_applied'],
+                    'matched_order' => $this->formatOrderPayload($picked['order']),
                     'candidates' => $this->formatCandidateList($available),
                 ];
             } elseif ($top['score'] >= 75 && count($topTies) === 1) {
                 $assignedOrderIds[$top['order']['id']] = true;
                 $resolved[$index] = [
                     'match_status' => 'matched',
+                    'amount_matches' => (bool) $top['exact_subtotal'],
+                    'handling_fee_applied' => (bool) $top['handling_fee_applied'],
                     'matched_order' => $this->formatOrderPayload($top['order']),
                     'candidates' => $this->formatCandidateList($available),
                 ];
             } else {
                 $resolved[$index] = [
                     'match_status' => 'ambiguous',
+                    'amount_matches' => false,
+                    'handling_fee_applied' => false,
                     'matched_order' => null,
                     'candidates' => $this->formatCandidateList($available),
                 ];
@@ -268,6 +294,8 @@ class CourierStatementMatcherService
                 'collection_amount' => (float) ($row['collection_amount'] ?? 0),
                 'picked_up_date' => (string) ($row['picked_up_date'] ?? ''),
                 'match_status' => $res['match_status'],
+                'amount_matches' => (bool) ($res['amount_matches'] ?? false),
+                'handling_fee_applied' => (bool) ($res['handling_fee_applied'] ?? false),
                 'matched_order' => $res['matched_order'],
                 'candidates' => $res['candidates'],
             ];
@@ -314,10 +342,15 @@ class CourierStatementMatcherService
         }
 
         $exactSubtotal = $rowAmount > 0 && abs($candidate['subtotal'] - $rowAmount) < 0.01;
+        $handlingFeeSubtotal = $this->isHandlingFeeSubtotal($rowAmount, $candidate['subtotal']);
         $exactGrandTotal = $rowAmount > 0 && abs($candidate['grand_total'] - $rowAmount) < 0.01;
 
         if ($exactSubtotal) {
             return $nameScore + 40;
+        }
+
+        if ($handlingFeeSubtotal) {
+            return $nameScore + 35;
         }
 
         if ($exactGrandTotal) {
@@ -325,6 +358,25 @@ class CourierStatementMatcherService
         }
 
         return $nameScore;
+    }
+
+    private function isExpectedSubtotal(float $statementAmount, float $orderSubtotal): bool
+    {
+        if ($statementAmount <= 0) {
+            return false;
+        }
+
+        return abs($statementAmount - $orderSubtotal) < 0.01
+            || $this->isHandlingFeeSubtotal($statementAmount, $orderSubtotal);
+    }
+
+    private function isHandlingFeeSubtotal(float $statementAmount, float $orderSubtotal): bool
+    {
+        if ($statementAmount <= 0) {
+            return false;
+        }
+
+        return abs($statementAmount - ($orderSubtotal + self::HANDLING_FEE_MMK)) < 0.01;
     }
 
     /**

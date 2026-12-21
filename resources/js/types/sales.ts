@@ -155,6 +155,8 @@ export interface StatementMatchRow {
     collection_amount: number;
     picked_up_date: string;
     match_status: 'matched' | 'ambiguous' | 'unmatched';
+    amount_matches?: boolean;
+    handling_fee_applied?: boolean;
     matched_order: StatementMatchedOrder | null;
     candidates: StatementMatchedOrder[];
 }

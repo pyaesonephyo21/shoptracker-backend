@@ -221,6 +221,87 @@ class CourierStatementMatchTest extends TestCase
             ->assertJsonValidationErrors(['order_ids.0']);
     }
 
+    public function test_unique_exact_name_auto_matches_handling_fee_and_flags_unexpected_diff(): void
+    {
+        $shop = Shop::create(['name' => 'Shop A']);
+        $handlingFeeOrder = $this->createOrder($shop->id, [
+            'customer_name' => 'k3y_hvcx',
+            'subtotal' => 22000,
+            'customer_grand_total' => 24000,
+            'status' => 'pending',
+        ]);
+        $unexpectedDiffOrder = $this->createOrder($shop->id, [
+            'customer_name' => 'Ko Zin',
+            'subtotal' => 22000,
+            'customer_grand_total' => 24000,
+            'status' => 'pending',
+        ]);
+
+        // Repeat buyer with both exact subtotal and subtotal+500 -> exact subtotal wins
+        $exactOrder = $this->createOrder($shop->id, [
+            'customer_name' => 'Aye Aye',
+            'subtotal' => 22500,
+            'customer_grand_total' => 22500,
+            'status' => 'pending',
+        ]);
+        $this->createOrder($shop->id, [
+            'customer_name' => 'Aye Aye',
+            'subtotal' => 22000,
+            'customer_grand_total' => 22000,
+            'status' => 'pending',
+        ]);
+
+        $candidates = SalesOrder::withoutGlobalScopes()
+            ->where('shop_id', $shop->id)
+            ->codEligible()
+            ->get();
+
+        $result = app(CourierStatementMatcherService::class)->matchRows([
+            [
+                'source_file' => 'stmt.pdf',
+                'tracking_number' => 'WE796660604237',
+                'receiver_name' => 'k3y_hvcx',
+                'receiver_city' => 'Yangon',
+                'collection_amount' => 22500,
+                'picked_up_date' => '14-12-26',
+            ],
+            [
+                'source_file' => 'stmt.pdf',
+                'tracking_number' => 'WE796660604238',
+                'receiver_name' => 'Ko Zin',
+                'receiver_city' => 'Yangon',
+                'collection_amount' => 23500,
+                'picked_up_date' => '14-12-26',
+            ],
+            [
+                'source_file' => 'stmt.pdf',
+                'tracking_number' => 'WE796660604239',
+                'receiver_name' => 'Aye Aye',
+                'receiver_city' => 'Yangon',
+                'collection_amount' => 22500,
+                'picked_up_date' => '14-12-26',
+            ],
+        ], $candidates);
+
+        // +500 handling fee counts as expected match
+        $this->assertSame('matched', $result['rows'][0]['match_status']);
+        $this->assertTrue($result['rows'][0]['amount_matches']);
+        $this->assertTrue($result['rows'][0]['handling_fee_applied']);
+        $this->assertSame($handlingFeeOrder->id, $result['rows'][0]['matched_order']['id']);
+
+        // Unexpected +1500 difference stays amber (amount_matches = false)
+        $this->assertSame('matched', $result['rows'][1]['match_status']);
+        $this->assertFalse($result['rows'][1]['amount_matches']);
+        $this->assertFalse($result['rows'][1]['handling_fee_applied']);
+        $this->assertSame($unexpectedDiffOrder->id, $result['rows'][1]['matched_order']['id']);
+
+        // Exact subtotal tie-breaker beats subtotal+500 when both exist
+        $this->assertSame('matched', $result['rows'][2]['match_status']);
+        $this->assertTrue($result['rows'][2]['amount_matches']);
+        $this->assertFalse($result['rows'][2]['handling_fee_applied']);
+        $this->assertSame($exactOrder->id, $result['rows'][2]['matched_order']['id']);
+    }
+
     /** @param array<string, mixed> $overrides */
     private function createOrder(int $shopId, array $overrides = []): SalesOrder
     {

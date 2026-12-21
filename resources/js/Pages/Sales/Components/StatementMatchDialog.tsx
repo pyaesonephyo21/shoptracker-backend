@@ -24,6 +24,7 @@ export default function StatementMatchDialog({
     const [result, setResult] = useState<StatementMatchResponse | null>(null);
     const [chosenOrderByRow, setChosenOrderByRow] = useState<Record<string, StatementMatchedOrder | null>>({});
     const [checkedRows, setCheckedRows] = useState<Record<string, boolean>>({});
+    const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
     const resetState = () => {
         setFiles([]);
@@ -32,6 +33,7 @@ export default function StatementMatchDialog({
         setResult(null);
         setChosenOrderByRow({});
         setCheckedRows({});
+        setExpandedRows({});
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
@@ -126,15 +128,10 @@ export default function StatementMatchDialog({
         }
     };
 
-    const handleCandidateSelect = (row: StatementMatchRow, orderIdStr: string) => {
-        if (!orderIdStr) {
-            setChosenOrderByRow((prev) => ({ ...prev, [row.row_key]: null }));
-            setCheckedRows((prev) => ({ ...prev, [row.row_key]: false }));
-            return;
-        }
-        const found = row.candidates.find((c) => String(c.id) === orderIdStr) ?? null;
-        setChosenOrderByRow((prev) => ({ ...prev, [row.row_key]: found }));
-        setCheckedRows((prev) => ({ ...prev, [row.row_key]: found !== null }));
+    const handleCandidateSelect = (row: StatementMatchRow, candidate: StatementMatchedOrder) => {
+        setChosenOrderByRow((prev) => ({ ...prev, [row.row_key]: candidate }));
+        setCheckedRows((prev) => ({ ...prev, [row.row_key]: true }));
+        setExpandedRows((prev) => ({ ...prev, [row.row_key]: false }));
     };
 
     const selectedOrdersFromModal = useMemo((): SelectedCodOrder[] => {
@@ -160,6 +157,18 @@ export default function StatementMatchDialog({
     }, [result, checkedRows, chosenOrderByRow]);
 
     const matchedSubtotalTotal = selectedOrdersFromModal.reduce((sum, o) => sum + Number(o.subtotal ?? 0), 0);
+    const allSelectedAmountsExpected = useMemo(() => {
+        if (!result || selectedOrdersFromModal.length === 0) return false;
+
+        return result.rows.every((row) => {
+            if (!checkedRows[row.row_key]) return false;
+            const order = chosenOrderByRow[row.row_key];
+            if (!order) return false;
+            const diff = row.collection_amount - order.subtotal;
+
+            return Math.abs(diff) < 1 || Math.abs(diff - 500) < 1;
+        });
+    }, [result, checkedRows, chosenOrderByRow, selectedOrdersFromModal.length]);
 
     const handleConfirmSelect = () => {
         if (selectedOrdersFromModal.length === 0) return;
@@ -246,7 +255,7 @@ export default function StatementMatchDialog({
                                         Selected Total ({selectedOrdersFromModal.length})
                                     </div>
                                     <div className={`text-sm sm:text-base font-black ${
-                                        matchedSubtotalTotal === result.summary.statement_total
+                                        allSelectedAmountsExpected
                                             ? 'text-emerald-600 dark:text-emerald-400'
                                             : 'text-amber-600 dark:text-amber-400'
                                     }`}>
@@ -263,20 +272,28 @@ export default function StatementMatchDialog({
                                 </div>
                             )}
 
-                            <div className="space-y-2 max-h-[45vh] overflow-y-auto pr-0.5">
+                            <div className="space-y-1.5 max-h-[48vh] overflow-y-auto pr-0.5">
                                 {result.rows.map((row) => {
                                     const chosen = chosenOrderByRow[row.row_key] ?? null;
                                     const isChecked = Boolean(checkedRows[row.row_key] && chosen);
+                                    const diffAmount = chosen !== null ? row.collection_amount - chosen.subtotal : 0;
+                                    const isHandlingFee = chosen !== null && Math.abs(diffAmount - 500) < 1;
+                                    const hasUnexpectedDiff = chosen !== null && Math.abs(diffAmount) >= 1 && !isHandlingFee;
+                                    const showPicker =
+                                        row.candidates.length > 0 &&
+                                        ((!chosen && row.candidates.length >= 1) || Boolean(expandedRows[row.row_key]));
 
                                     return (
                                         <div
                                             key={row.row_key}
-                                            className={`p-2.5 sm:p-3 rounded-xl border text-xs space-y-2 ${
-                                                chosen
+                                            className={`p-2.5 rounded-xl border text-xs space-y-2 ${
+                                                chosen && !hasUnexpectedDiff
                                                     ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/40 dark:bg-emerald-950/20'
-                                                    : row.candidates.length > 0
+                                                    : chosen && hasUnexpectedDiff
                                                         ? 'border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20'
-                                                        : 'border-red-200 dark:border-red-900 bg-red-50/40 dark:bg-red-950/20'
+                                                        : row.candidates.length > 0
+                                                            ? 'border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20'
+                                                            : 'border-red-200 dark:border-red-900 bg-red-50/40 dark:bg-red-950/20'
                                             }`}
                                         >
                                             <div className="flex items-start justify-between gap-2">
@@ -296,39 +313,76 @@ export default function StatementMatchDialog({
                                                         <div className="font-bold text-black dark:text-white truncate">
                                                             {row.receiver_name || '(No Name)'}
                                                         </div>
-                                                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                                            {Number(row.collection_amount).toLocaleString()} MMK
-                                                            {row.tracking_number ? ` • ${row.tracking_number}` : ''}
+                                                        <div className="text-[11px] text-zinc-600 dark:text-zinc-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                            <span>{Number(row.collection_amount).toLocaleString()} MMK</span>
+                                                            {chosen && isHandlingFee && (
+                                                                <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                                                    ({Number(chosen.subtotal).toLocaleString()} + 500 fee)
+                                                                </span>
+                                                            )}
+                                                            {chosen && hasUnexpectedDiff && (
+                                                                <span className="font-bold text-amber-700 dark:text-amber-300">
+                                                                    (Order: {Number(chosen.subtotal).toLocaleString()} • {diffAmount > 0 ? '+' : ''}{diffAmount.toLocaleString()})
+                                                                </span>
+                                                            )}
+                                                            {row.candidates.length > 1 && chosen && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setExpandedRows((prev) => ({
+                                                                        ...prev,
+                                                                        [row.row_key]: !prev[row.row_key],
+                                                                    }))}
+                                                                    className="font-bold text-blue-600 dark:text-blue-400 underline underline-offset-2"
+                                                                >
+                                                                    {expandedRows[row.row_key] ? 'Hide' : 'Change'}
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 {chosen ? (
-                                                    <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                                                    <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                        hasUnexpectedDiff
+                                                            ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300'
+                                                            : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300'
+                                                    }`}>
                                                         <CheckCircle2 className="w-3 h-3" />
                                                         #{chosen.order_number}
                                                     </span>
                                                 ) : (
                                                     <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">
                                                         <AlertCircle className="w-3 h-3" />
-                                                        {row.candidates.length > 0 ? 'Choose' : 'No match'}
+                                                        {row.candidates.length > 0 ? 'Pick 1' : 'No match'}
                                                     </span>
                                                 )}
                                             </div>
 
-                                            {row.candidates.length > 0 && (
-                                                <select
-                                                    value={chosen ? String(chosen.id) : ''}
-                                                    onChange={(e) => handleCandidateSelect(row, e.target.value)}
-                                                    className="w-full h-9 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-medium text-black dark:text-white"
-                                                >
-                                                    <option value="">-- Skip / Do not select --</option>
-                                                    {row.candidates.map((cand) => (
-                                                        <option key={cand.id} value={String(cand.id)}>
-                                                            #{cand.order_number} • {cand.customer_name} • {Number(cand.subtotal).toLocaleString()} MMK ({cand.status.replace(/_/g, ' ')})
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                            {showPicker && (
+                                                <div className="pl-6 space-y-1">
+                                                    {row.candidates.map((cand) => {
+                                                        const isSelectedCand = chosen?.id === cand.id;
+                                                        return (
+                                                            <button
+                                                                key={cand.id}
+                                                                type="button"
+                                                                onClick={() => handleCandidateSelect(row, cand)}
+                                                                className={`w-full text-left px-2.5 py-2 rounded-lg border text-[11px] transition-colors flex items-center justify-between gap-2 ${
+                                                                    isSelectedCand
+                                                                        ? 'border-black dark:border-white bg-black text-white dark:bg-white dark:text-black font-bold'
+                                                                        : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:border-zinc-400'
+                                                                }`}
+                                                            >
+                                                                <span className="truncate">
+                                                                    <span className="font-black">#{cand.order_number}</span> • {cand.customer_name} • {Number(cand.subtotal).toLocaleString()} MMK
+                                                                </span>
+                                                                <span className="text-[9px] uppercase font-bold opacity-75 shrink-0">
+                                                                    {cand.status.replace(/_/g, ' ')}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             )}
                                         </div>
                                     );
